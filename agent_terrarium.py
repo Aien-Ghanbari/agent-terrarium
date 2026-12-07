@@ -24,6 +24,8 @@ Commands:
   uninstall         takes them all out again
   url               prints the address to open on the phone
   set-birthday MM-DD  the day the pets wear a party hat
+  set-workdays <days> the days the week bar's pace mark moves on, like
+                    mon-fri, sun-thu or mon,wed,fri (all: every day)
   set-character <file or https link>
                     loads your own character (none takes it away)
 """
@@ -612,6 +614,7 @@ def view():
             "chats": chats[:6], "week": week, "streak": streak(days),
             "history": state.get("history", []), "weather": weather,
             "active": state.get("active"), "birthday": read_config().get("birthday"),
+            "workdays": read_config().get("workdays"),
             "character": read_character()}
 
 
@@ -1125,6 +1128,39 @@ def cmd_set_weather(name, lat, lon):
     print("Saved. The weather shows within a minute.")
 
 
+DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+
+
+def parse_workdays(text):
+    """mon-fri, sun-thu, mon,wed,fri or all -> day numbers, 0 for Sunday.
+    A range may go round the weekend (fri-mon). None if it can't be read."""
+    days = set()
+    for part in text.lower().replace(" ", "").split(","):
+        ends = [x[:3] for x in part.split("-")]
+        if not 1 <= len(ends) <= 2 or any(x not in DAYS for x in ends):
+            return None
+        a, b = DAYS.index(ends[0]), DAYS.index(ends[-1])
+        days.update((a + i) % 7 for i in range((b - a) % 7 + 1))
+    return sorted(days)
+
+
+def cmd_set_workdays(text):
+    config = read_config()
+    if text.lower() == "all":
+        config.pop("workdays", None)
+    else:
+        days = parse_workdays(text)
+        if not days:
+            print("Days not understood. Try mon-fri, sun-thu, mon,wed,fri or all.")
+            return
+        config["workdays"] = days
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(CONFIG_FILE, "w") as f:
+        json.dump(config, f)
+    print("Saved. The week's pace mark moves on %s." % (
+        ", ".join(DAYS[d].title() for d in config["workdays"]) if "workdays" in config else "every day"))
+
+
 # ---------- install and uninstall ----------
 
 def ours(command):
@@ -1320,6 +1356,8 @@ def main():
         with open(CONFIG_FILE, "w") as f:
             json.dump(config, f)
         print("Saved.")
+    elif args[0] == "set-workdays" and len(args) > 1:
+        cmd_set_workdays(" ".join(args[1:]))
     else:
         print(__doc__)
 

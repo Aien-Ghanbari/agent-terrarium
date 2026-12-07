@@ -48,7 +48,10 @@ And around them:
 
 - **Helpers.** When an agent starts subagents, small helpers appear next to its pet and leave when they finish.
 - **Usage.** 5-hour and weekly bars with the time until each resets. The thin
-  mark on each bar is where an even pace would be. If you are on track to use
+  mark on each bar is where an even pace would be. If you only work some
+  days, `/usr/bin/python3 agent_terrarium.py set-workdays mon-fri` (or
+  `sun-thu`, `mon,wed,fri`) makes the week's mark move on those days only and
+  stand still on the others; `set-workdays all` goes back to every day. If you are on track to use
   up the 5-hour limit before it resets, *limit around 00:04* tells when you
   would reach 100% at the pace of the last 90 minutes.
 - **Mac gauges.** CPU, GPU, memory, heat and swap, each one can be turned on or off.
