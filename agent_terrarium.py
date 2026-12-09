@@ -81,6 +81,8 @@ LONG_TASK = 10 * 60
 # what he holds for a tool: kept at least this long, gone this long after the last tool
 TOOL_HOLD = 30
 TOOL_SHOWN = 90
+# The page shows at most this many chats.
+CHATS_SHOWN = 6
 # A gap this long ends a stretch of use (for the break knock).
 BREAK_GAP = 15 * 60
 # Usage history: one point per 10 minutes, for 7 days.
@@ -565,7 +567,16 @@ def view():
             "agents": len(agents) if mood in ("working", "needs") else 0,
             "long": bool((s.get("ended") or {}).get("long")) if mood == "done" else False,
             "last": int(s.get("t", 0)) if mood == "idle" else None,  # the page hides chats idle for long
+            "t": s.get("t", 0),
         })
+    # Only CHATS_SHOWN reach the page. Keep the ones that matter (needs you,
+    # working, just done, then the most recent), so a busy chat is never
+    # dropped for an old sleeping one; then colour order, so pets keep places.
+    rank = {"needs": 0, "working": 1, "done": 2, "failed": 2}
+    chats.sort(key=lambda x: (rank.get(x["mood"], 3), -x["t"]))
+    chats = chats[:CHATS_SHOWN]
+    for x in chats:
+        del x["t"]
     chats.sort(key=lambda x: x["c"])
 
     # count only the sessions doing what the pets show, not every chat
@@ -611,7 +622,7 @@ def view():
         mac = None
 
     return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac,
-            "chats": chats[:6], "week": week, "streak": streak(days),
+            "chats": chats, "week": week, "streak": streak(days),
             "history": state.get("history", []), "weather": weather,
             "active": state.get("active"), "birthday": read_config().get("birthday"),
             "workdays": read_config().get("workdays"),
