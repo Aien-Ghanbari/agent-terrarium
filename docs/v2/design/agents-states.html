@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Terrarium v2: Agents widget states</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07080b}
+.w{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:24px;box-sizing:border-box;padding:14px 12px;overflow:hidden;height:372px;display:flex;flex-direction:column;gap:6px}
+.lab{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#a39d93}
+.pix{shape-rendering:crispEdges;display:block}
+.tag{font-size:12px;font-weight:600;border-radius:10px;padding:3px 9px;white-space:nowrap}
+.trunc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.col{width:368px;display:flex;flex-direction:column;gap:14px}
+.cap b{display:block;font-size:16px;font-weight:700}
+.cap span{display:block;font-size:13px;color:#a39d93;margin-top:3px}
+.hd{display:flex;justify-content:space-between;padding:0 6px 4px}
+.ag{display:flex;align-items:center;gap:12px;height:56px;padding:0 10px;border-radius:16px;flex:none}
+.ag .av{width:38px;height:38px;border-radius:19px;background:rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;flex:none}
+.ag b{display:block;font-size:15px}
+.ag span{display:block;font-size:13px;color:#a39d93;margin-top:1px}
+.dim{opacity:.6}
+</style>
+</head>
+<body>
+<div style="width:1648px;height:520px;box-sizing:border-box;padding:40px;display:flex;gap:32px;background:#07080b;font-family:Inter,system-ui,sans-serif;color:#f1ece3">
+
+<div class="col">
+<div class="cap"><b>No agents</b><span>What finished last, dimmed. Never an empty box.</span></div>
+<section class="w">
+<div class="hd"><span class="lab">Agents</span><span style="font-size:12px;color:#a39d93">none open</span></div>
+<div style="padding:10px 10px 14px;font-size:15px;color:#c9c4bb">All quiet. The pets are napping.</div>
+<div class="lab" style="padding:0 6px">Recently done</div>
+<div class="ag dim"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#a58ae6"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="18" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Write the release notes</b><span>done 15:18 · ran 23 min</span></div></div>
+<div class="ag dim"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#8fe0c0"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="18" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Refactor the payment flow</b><span>done 14:40 · ran 41 min</span></div></div>
+<div class="ag dim"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#5ba8e0"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="18" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Add a dark mode</b><span>done 13:05 · ran 9 min</span></div></div>
+</section>
+</div>
+
+<div class="col">
+<div class="cap"><b>One agent</b><span>It gets a bigger card with every detail.</span></div>
+<section class="w">
+<div class="hd"><span class="lab">Agents</span><span style="font-size:12px;color:#a39d93">1 open</span></div>
+<div style="background:#f1ece3;color:#16171a;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;flex:none">
+<div style="display:flex;align-items:center;gap:12px">
+<div style="width:46px;height:46px;border-radius:23px;background:rgba(0,0,0,.07);display:flex;align-items:center;justify-content:center;flex:none"><svg class="pix" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#8fe0c0"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="15" width="4" height="3" fill="#8ef3ff"/><rect x="18" y="15" width="4" height="3" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div>
+<div style="min-width:0"><div class="trunc" style="font-size:17px;font-weight:700">Refactor the payment flow</div><div style="font-size:14px;font-weight:600;color:#555049">Writing · 7 min</div></div>
+</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag" style="background:rgba(0,0,0,.07);color:#2c2e33">2 helpers</span><span class="tag" style="background:rgba(0,0,0,.07);color:#2c2e33">my-site</span><span class="tag" style="background:rgba(0,0,0,.07);color:#2c2e33">started 15:13</span></div>
+</div>
+<div class="lab" style="padding:8px 6px 0">Recently done</div>
+<div class="ag dim"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#a58ae6"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="18" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Write the release notes</b><span>done 15:18 · ran 23 min</span></div></div>
+<div class="ag dim"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#5ba8e0"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="18" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Add a dark mode</b><span>done 13:05 · ran 9 min</span></div></div>
+</section>
+</div>
+
+<div class="col">
+<div class="cap"><b>Three agents</b><span>Needs you first, then working, done, idle.</span></div>
+<section class="w">
+<div class="hd"><span class="lab">Agents</span><span style="font-size:12px;color:#a39d93">3 open</span></div>
+<div class="ag" style="background:#f0b44c;color:#1a1407"><div class="av" style="background:rgba(0,0,0,.12)"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#5ba8e0"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="12" width="4" height="6" fill="#8ef3ff"/><rect x="18" y="12" width="4" height="6" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Add a dark mode</b><span style="color:#4a3510;font-weight:600">Needs you · 14 min</span></div></div>
+<div class="ag"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#8fe0c0"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="15" width="4" height="3" fill="#8ef3ff"/><rect x="18" y="15" width="4" height="3" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Refactor the payment flow</b><span>Writing · 7 min · 2 helpers</span></div></div>
+<div class="ag"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#a58ae6"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="11" y="13" width="2" height="6" fill="#ffd66b"/><rect x="9" y="15" width="6" height="2" fill="#ffd66b"/><rect x="19" y="13" width="2" height="6" fill="#ffd66b"/><rect x="17" y="15" width="6" height="2" fill="#ffd66b"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Write the release notes</b><span style="color:#6cc070">Done · 2 min ago</span></div></div>
+<div class="lab" style="padding:8px 6px 0">Recently done</div>
+<div class="ag dim"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#e8c15a"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="18" y="17" width="4" height="1" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Update the docs</b><span>done 12:30 · ran 6 min</span></div></div>
+</section>
+</div>
+
+<div class="col">
+<div class="cap"><b>Eight agents</b><span>Four rows, then one line for the rest.</span></div>
+<section class="w">
+<div class="hd"><span class="lab">Agents</span><span style="font-size:12px;color:#a39d93">8 open</span></div>
+<div class="ag" style="background:#f0b44c;color:#1a1407"><div class="av" style="background:rgba(0,0,0,.12)"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#5ba8e0"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="12" width="4" height="6" fill="#8ef3ff"/><rect x="18" y="12" width="4" height="6" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Add a dark mode</b><span style="color:#4a3510;font-weight:600">Needs you · 14 min</span></div></div>
+<div class="ag"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#8fe0c0"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="15" width="4" height="3" fill="#8ef3ff"/><rect x="18" y="15" width="4" height="3" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Refactor the payment flow</b><span>Writing · 7 min · 2 helpers</span></div></div>
+<div class="ag"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#e58fb5"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="15" width="4" height="3" fill="#8ef3ff"/><rect x="18" y="15" width="4" height="3" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Fix the login bug</b><span>Reading · 3 min</span></div></div>
+<div class="ag"><div class="av"><svg class="pix" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="8" width="22" height="16" fill="#6fb6e8"/><rect x="8" y="11" width="16" height="10" fill="#10161c"/><rect x="10" y="15" width="4" height="3" fill="#8ef3ff"/><rect x="18" y="15" width="4" height="3" fill="#8ef3ff"/><rect x="3" y="25" width="26" height="5" fill="#2a2d33"/></svg></div><div style="min-width:0;flex:1"><b class="trunc">Add tests for checkout</b><span>Running tests · 1 min</span></div></div>
+<div class="ag" style="background:rgba(255,255,255,.05)"><div style="display:flex;width:38px;justify-content:center;flex:none"><i style="width:12px;height:12px;border-radius:6px;background:#a58ae6;border:2px solid #1b1c20"></i><i style="width:12px;height:12px;border-radius:6px;background:#e8c15a;border:2px solid #1b1c20;margin-left:-5px"></i><i style="width:12px;height:12px;border-radius:6px;background:#9bd06a;border:2px solid #1b1c20;margin-left:-5px"></i></div><div style="min-width:0;flex:1"><b>+4 more</b><span>1 working · 1 done · 2 idle</span></div></div>
+</section>
+</div>
+
+</div>
+</body>
+</html>
