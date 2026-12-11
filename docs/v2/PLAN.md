@@ -51,23 +51,104 @@ demo data.
 - **Modular**: every widget can be turned on or off and moved, per device.
   Anyone can add a widget of their own without touching the code.
 
-## Settings and edit mode
+## More widgets
 
-Layouts are kept on each device, like the v1 settings, one for wide screens
-and one for narrow ones.
+Beyond the ones in the pictures, v2 ships these, all off until you turn them
+on. Each uses free sources with no account or key.
 
-- **Edit mode**: hold a tile for half a second (holding a pet still pets it).
-  The tiles wiggle. Drag a tile to move it; it snaps to free cells. Each tile
-  gets a minus button to hide it and a size button that steps through its
-  sizes. An *Add widget* button lists the hidden ones. *Done* saves.
-- **Settings page** (v1's *Looks and sound*, renamed): a *Widgets* section
-  with a switch for each widget, the order they are placed in, and *Reset
-  layout*. The v1 options (character, style, sound, hats, weather in the pets'
-  world, knock, tools, helpers) stay.
-- **Placement rule**: widgets are placed in the saved order, each at its saved
-  cell if it is free, otherwise at the first free cell, left to right and top
-  to bottom (on the phone: page by page). A hidden widget leaves its cells
-  empty; the others do not jump to fill them.
+| Widget | Sizes | What it shows | Data |
+|---|---|---|---|
+| Saying | `s`, `m` | a short saying, a new one each day | a list written for this project, in `web/js/sayings.js`; you can add your own lines in Settings |
+| Sun and moon | `s` | sunrise, sunset, day length, moon phase | Open-Meteo (the weather call), moon phase worked out on the page |
+| Air | `s`, `m` | air quality index; medium adds pollen where Open-Meteo has it (Europe) | Open-Meteo Air Quality, every hour |
+| Focus | `s` | a focus timer: tap to start, tap to stop, 25 minutes by default | on the device only |
+| Now playing | `m` | track and artist from Music or Spotify | AppleScript on the Mac, every 10 s; off until turned on |
+| Disk | `s` | free space on the Mac's disk | `os.statvfs`, every 5 min |
+| World clock | `s` | the time in a second place you pick | on the device only |
+| Countdown | `s` | days until a date you name ("Trip, 3 March") | set in Settings |
+
+The sayings are original lines written for the project, not quotes, so
+there is no question of who owns them.
+
+## Settings
+
+Everything can be set from the page: no command line needed after `install`.
+The commands stay for those who like them.
+
+Some settings belong to the device (each screen can look different), some to
+the Mac (every screen shows the same thing).
+
+| Section | Settings | Kept on |
+|---|---|---|
+| Widgets | a switch for each widget, built in and your own; its size; the order they are placed in; *Edit layout* (opens edit mode); *Reset layout* | device |
+| Place | the place for the weather, sun and air: search by name, pick from up to five matches (*Paris, France* / *Paris, Texas*); or *Use this device's location once*; or *No place* (weather off) | Mac |
+| Calendar | paste your calendar's secret iCal address; *Connected, last read 15:05* or the error; *Remove*; the countdown words | Mac |
+| GitHub | pull requests on or off; shows whether `gh` is installed and signed in | Mac |
+| Usage | the days you work, for the week's pace mark (v1's `set-workdays`) | Mac |
+| Break | knock on or off; minutes of work before the knock (v1: 50) | Mac |
+| Character | the four characters; your own, loaded from a file on this device (checked as `set-character` checks it); style | Mac for your own, device for the pick and style |
+| Pets | hats and accessories, weather in the pets' world, what they hold, helpers, birthday | device, birthday on the Mac |
+| Sound | on, quiet, test | device |
+| Mac gauges | CPU, GPU, Memory, Heat, swap note | device |
+| Extras | saying lines of your own, world clock place, countdown date, focus minutes | device |
+| Screen | OLED care on or off (on by default on phones), night hours for dimming | device |
+| About | version, where the data comes from (with the Open-Meteo credit), the Mac's last word | none |
+
+**The place.** *Use this device's location once* asks the browser for the
+position a single time, rounds it to two decimals (about 1 km), sends it to the
+Mac and forgets it; the device is never asked again unless you press it again.
+Browsers allow this only over HTTPS, so it works through Cloudflare and over
+USB (`localhost`), not over plain Wi-Fi, where the button says so and the
+search still works. The Mac keeps only the rounded position and the name you
+see, as `set-weather` does today.
+
+**Edit mode.** Hold a tile for half a second (holding a pet still pets it).
+The tiles wiggle. Drag a tile to move it; it snaps to free cells. Each tile
+gets a minus button to hide it and a size button that steps through its
+sizes. An *Add widget* button lists the hidden ones. *Done* saves.
+
+**Placement rule.** Widgets are placed in the saved order, each at its saved
+cell if it is free, otherwise at the first free cell, left to right and top
+to bottom (on the phone: page by page). A hidden widget leaves its cells
+empty; the others do not jump to fill them.
+
+**What the page can never change**: anything that makes the Mac run a
+program or read a file. Your own widgets are added only with `add-widget` on
+the Mac; the page can turn them on and off. The Worker token, the Access
+settings and the page key are command line only too.
+
+## Screen care (OLED)
+
+An LCD does not burn in; an OLED can, where the same bright pixels stay lit
+for hours: tile edges, labels like *USAGE*, and the filled amber and cream
+tiles. A browser cannot tell which panel it is on, so Settings has *OLED care*,
+on by default on phones (most are OLED) and off on tablets. The aim is to
+protect the panel without the layout ever visibly moving.
+
+On every screen:
+
+- **Slow orbit.** The whole screen moves along a circle 4 px wide, one lap an
+  hour: about one pixel every two minutes, too slow to see, but no edge or
+  letter sits on the same pixels for long. It replaces v1's minute jumps.
+- **Dim when quiet**, as v1: after 10 minutes with nothing happening, and more
+  at night.
+
+With OLED care on, also:
+
+- **Bright fills calm down.** The amber *needs you* row and the cream one-chat
+  card are full colour when they appear, and after 3 minutes turn into a
+  tinted background with coloured text: same place, same layout, a fraction
+  of the light. They light up again when anything about that chat changes.
+- **Text one step dimmer.** Main text at 85% white instead of 95%: hard to
+  see, but it is the brightest thing that never moves.
+- **Dark when nobody is there.** After 30 minutes with no chat working, and
+  all night, the tiles fade to black with only their numbers left, dim. The
+  pets keep walking; moving pixels do not burn in. The first event or touch
+  brings everything back.
+- **Black when the Mac is gone.** If the Mac has not been heard from for 10
+  minutes, everything fades to black but a small dim clock that wanders.
+
+Nothing swaps places: v2 keeps the layout you set.
 
 ## Decisions
 
@@ -85,12 +166,20 @@ and one for narrow ones.
 - **The page makes no requests of its own** besides the Mac or the Worker:
   system font instead of a web font, no images from outside.
 - **New data that leaves the Mac is off until you turn it on.** Calendar
-  events and pull request titles are new kinds of data on the page (and in
-  your Cloudflare account, if you use it). Each needs its own setup command.
-- **Burn-in care**: the grid drifts a few pixels every minute as v1 does, dims
-  after 10 quiet minutes and more at night; every 8 minutes the layout swaps
-  left and right (a mirror, so your arrangement is kept). The swap can be
-  turned off.
+  events, pull request titles and what is playing are new kinds of data on
+  the page (and in your Cloudflare account, if you use it). Each is turned on
+  by itself, in Settings or with its command.
+- **Settings go both ways.** v1's page only listens. In v2 the page can also
+  send a setting to the Mac. On Wi-Fi it posts to the Mac's server with the
+  key. Through Cloudflare it posts to the page Worker (behind Access, same
+  origin only), the Durable Object keeps it, and the Mac collects it in the
+  answer to its next push; the push heartbeat drops from 60 to 15 seconds so
+  that takes moments. The Mac accepts only the settings it knows, checks each
+  value's type and length, and never sends the calendar address back to the
+  page (it shows *Connected*).
+- **Place search goes through the Mac or the Worker** (`/place?q=`), which
+  asks Open-Meteo's geocoding, so the page itself still asks no outside
+  server.
 
 ## Data the page needs
 
@@ -104,6 +193,11 @@ What exists in v1 is kept. New:
 | `widgets.battery` | `pmset -g batt` | 60 s | percent, charging, time to full or empty; absent on a Mac without a battery |
 | `widgets.calendar` | an iCal address you give (`set-calendar <url>`) | 15 min | today's events, tomorrow's first, and countdowns |
 | `widgets.prs` | `gh` on the Mac (`set-github on`) | 5 min | your open pull requests and their checks |
+| `weather.sun` | Open-Meteo, the same call | 30 min | sunrise, sunset, day length |
+| `widgets.air` | Open-Meteo Air Quality | 1 h | air quality index, pollen where available; only when Air is on |
+| `widgets.nowplaying` | AppleScript to Music and Spotify | 10 s | track, artist, playing or paused; only when Now playing is on |
+| `widgets.disk` | `os.statvfs` | 5 min | free and total space |
+| `config` | `~/.agent-terrarium/config.json` | live | the Mac's settings the page shows: place name, calendar connected or not, GitHub on or off, workdays, break minutes, birthday; never the calendar address |
 | `widgets.<id>` | your own widgets | as set | see WIDGETS.md |
 
 The Break widget needs no new data: it uses what the knock already uses.
@@ -195,39 +289,62 @@ charging or not, time to full or empty. Absent on a Mac without a battery.
 failed. Hidden when `gh` is missing or signed out, with the reason in edit
 mode.
 
+**V12. More widgets.** Saying, Sun and moon, Air, Focus, Now playing, Disk,
+World clock and Countdown, as in *More widgets*: one file each in
+`web/js/widgets/`, sources in `sources/air.py`, `sources/nowplaying.py` and
+`sources/disk.py`, and about 100 original sayings in `web/js/sayings.js`.
+Small enough to split across two builders if wanted.
+
 ### Phase 2: making it yours (at the same time, after V02)
 
-**V12. Edit mode and the Settings page.** Everything in *Settings and edit
-mode* above, in `web/js/edit.js` and the Settings page. Touch and mouse both.
-*Done when*: a layout made in edit mode survives a reload; hiding, adding,
-resizing and *Reset layout* work on both screen kinds.
+**V13. Settings both ways.** The channel in *Decisions*: `POST /settings` on
+the Mac's server and the page Worker, the Durable Object's queue, the
+pending settings in the push answer, the 15 second heartbeat, `/place?q=` on
+both, and the Mac's check of every key and value. Every CLI `set-` command
+and the page share one function that applies a setting. *Done when*: a
+setting made on the page reaches the Mac on Wi-Fi and through Cloudflare;
+unknown keys, wrong types and too-long values are refused and tested; a
+request without the key or from another origin is refused.
 
-**V13. Your own widgets.** Load `~/.agent-terrarium/widgets/*/widget.json`,
+**V14. Settings page and edit mode.** Everything in *Settings* above, in
+`web/js/settings.js` and `web/js/edit.js`: every section, the place search
+with its list of matches, *Use this device's location once* (HTTPS only,
+rounded to two decimals), the calendar address field, your own character
+from a file, and edit mode. Touch and mouse both. *Done when*: every row of
+the Settings table works; a layout made in edit mode survives a reload;
+hiding, adding, resizing and *Reset layout* work on both screen kinds.
+Needs V13 for the Mac's settings.
+
+**V15. Your own widgets.** Load `~/.agent-terrarium/widgets/*/widget.json`,
 run the commands as WIDGETS.md says (schedule, time limit, size limit, checks
 for each template), send the result to the page, and draw it with the four
 templates in `web/js/templates.js`. Add `add-widget`, `remove-widget` and
-`widgets`. Ship one example in `examples/widgets/disk/` (free disk space, a
-`stat`). *Done when*: the example works end to end; bad output (not JSON, too
-big, wrong shape, too slow) is logged and shows *No data*; tests cover each
-case.
+`widgets`. Ship one example in `examples/widgets/todo/` (lines of a text file
+as a `list`). *Done when*: the example works end to end; bad output (not
+JSON, too big, wrong shape, too slow) is logged and shows *No data*; tests
+cover each case.
 
-**V14. Phone pages.** The narrow layout's pages, swipe between them with page
+**V16. Phone pages.** The narrow layout's pages, swipe between them with page
 dots, the strip fixed below. Edit mode can drag a tile to the next page.
 
-**V15. Burn-in and night.** Drift, dimming and the left-right swap from
-*Decisions*, with the swap's switch in Settings.
+**V17. Screen care.** Everything in *Screen care (OLED)*: the slow orbit in
+place of v1's jumps, dimming, and with OLED care on the calming fills, dimmer
+text, the dark and black states. *Done when*: in the demo server with the
+clock sped up, each state comes and goes as described, and no element stays
+on the same pixel for more than 5 minutes.
 
 ### Phase 3: finishing (after all of the above)
 
-**V16. Security pass.** Add a Content Security Policy to the Mac's server
+**V18. Security pass.** Add a Content Security Policy to the Mac's server
 and the Worker (no outside scripts, styles, fonts or connections). Check
 that every piece of outside text reaches the page through `textContent`,
-that own widgets cannot add markup, styles or links, and that no new data
-leaves the Mac unless its setup command was run. Reviewed by the maintainer.
+that own widgets cannot add markup, styles or links, that the settings
+channel cannot make the Mac run a program or read a file, and that no new
+data leaves the Mac unless it was turned on. Reviewed by the maintainer.
 
-**V17. Clean up and document.** Remove v1's chat list, 7-day and clock pages
+**V19. Clean up and document.** Remove v1's chat list, 7-day and clock pages
 and their code. New README sections and screenshots for v2; a *Make your own
 widget* section pointing to WIDGETS.md.
 
-**V18. Ship.** Merge `v2` into `main`, install, deploy both Workers, and
+**V20. Ship.** Merge `v2` into `main`, install, deploy both Workers, and
 check it on an iPad and a phone, on Wi-Fi and through Cloudflare.
