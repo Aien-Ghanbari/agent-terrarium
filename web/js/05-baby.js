@@ -319,14 +319,6 @@
           if (this.bestOver < now - 1) { await this.walkTo(p, speed()); return; }
         }
       }
-      if (this.comeBack) {
-        // back from pushing the clock away (or walking in with him)
-        this.comeBack = false;
-        await this.walkTo(this.spot(), speed() * 1.5, true);
-        this.el.classList.remove("away");
-        this.returning = false;
-        return;
-      }
       const mood = this.mood;
       const night = isNight();
       if (mood !== "needs") this.greeted = false;

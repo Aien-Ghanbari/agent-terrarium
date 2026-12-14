@@ -127,5 +127,20 @@ class CountsTest(unittest.TestCase):
         self.assertEqual(at.mood_counts([]), {})
 
 
+class NoDailyCountsTest(unittest.TestCase):
+    def test_hooks_keep_no_day_counts_and_view_sends_none(self):
+        # the 7-day page and the streak are gone; the usage history stays
+        h = Hooks(self)
+        t = h.clock
+        h.send("working", "a", t)
+        h.send("tool", "a", t + 5, tool_name="Bash")
+        h.send("done", "a", t + 60)
+        self.assertNotIn("days", at.read_state())
+        v = h.view(t + 70)
+        self.assertNotIn("week", v)
+        self.assertNotIn("streak", v)
+        self.assertIn("history", v)
+
+
 if __name__ == "__main__":
     unittest.main()

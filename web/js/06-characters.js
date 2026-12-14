@@ -118,14 +118,9 @@
           (art.includes("armL") ? "" : NO_ARMS),
       };
     } else delete KINDS.custom;
-    const btn = document.querySelector('.pick[data-v="custom"]');
-    if (btn) {
-      btn.hidden = !KINDS.custom;
-      if (KINDS.custom) { btn.querySelector("span").textContent = KINDS.custom.name; drawPick(btn.querySelector("svg")); }
-    }
     return true;
   }
-  // put the chosen character into a baby (or the clock's pusher)
+  // put the chosen character into a baby
   function setArt(root) {
     const k = kind();
     root.querySelector(".art").innerHTML = k.art;
@@ -137,7 +132,7 @@
       sh.setAttribute("x", x + .15); sh.setAttribute("y", y + .2);
     });
   }
-  // a small one: helpers and the chat list
+  // a small one: helpers and the Agents widget
   function eyeRects(k) {
     return k.eyes.map(([x, y, w, h]) => R(x, y, w, h, "eye", null,
       ' style="fill:' + (k.robot ? "#8ff0ff" : "#000") + '"' + (k.robot ? ' rx=".35"' : ""))).join("");
@@ -146,16 +141,6 @@
     const k = kind();
     return '<svg viewBox="-1 -3 18 14"><g class="m">' + k.art + eyeRects(k) + "</g></svg>";
   }
-  // the pictures on the Character buttons
-  function drawPick(svg) {
-    const k = KINDS[svg.dataset.kind];
-    if (!k) return;
-    svg.setAttribute("viewBox", "-1 -3 18 14");
-    svg.style.setProperty("--c", k.color);
-    svg.classList.toggle("robot", !!k.robot);
-    svg.innerHTML = '<g class="baby">' + k.art + eyeRects(k) + "</g>";
-  }
-  document.querySelectorAll(".pick svg[data-kind]").forEach(drawPick);
   // the last character the Mac sent, so it shows before the Mac answers
   try { const t = localStorage.getItem("terrarium-character"); if (t) setCustom(JSON.parse(t)); } catch (e) {}
   document.documentElement.style.setProperty("--accent", kind().color);
