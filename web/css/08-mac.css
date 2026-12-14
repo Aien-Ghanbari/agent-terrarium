@@ -1,0 +1,18 @@
+  /* ---------- the Mac tile: four open-arc gauges and the swap note ---------- */
+  .w-mac .mc-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .w-mac .mc-note { font-size: 12px; color: var(--w-muted); }
+  .w-mac .mc-note.swapping { color: var(--w-amber); }
+  .w-mac .mc-note.old { color: var(--w-amber); }
+  .w-mac .mc-row { flex: 1; min-height: 0; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 0 4px; }
+  .w-mac .dial { flex: 0 1 68px; max-width: 68px; font-size: 13px; color: var(--w-muted); }
+  .w-mac .dial[hidden] { display: none; }
+  .w-mac .dial svg { margin-bottom: 2px; }
+  .w-mac .dial .back, .w-mac .dial .seg { stroke: #24262b; stroke-width: 9; }
+  .w-mac .dial .num { fill: var(--w-text); font-size: 30px; }
+  .w-mac .dial .unit { fill: var(--w-muted); font-size: 12px; }
+  .w-mac .dial .word { font-size: 16px; }
+  .w-mac[data-state="old"] .mc-row, .w-mac[data-state="missing"] .mc-row { opacity: .4; }
+  .w-mac[data-size="s"] .mc-row { justify-content: space-around; }
+  .w-mac[data-size="s"] .dial { flex-basis: 40%; max-width: 44%; font-size: 11px; }
+  .w-mac .dial { text-transform: capitalize; }
+  .w-mac .dial .word { text-transform: lowercase; }
