@@ -1,0 +1,60 @@
+  /* ---------- More widgets (Mac-backed): Air, Now playing, Disk ---------- */
+
+  /* Air (s, m) */
+  .tile .air { display: flex; flex: 1; min-height: 0; gap: 14px; }
+  .tile .air-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .tile.m .air-main { flex: none; width: 42%; }
+  .tile .air-num { font-size: 44px; font-weight: 700; letter-spacing: -.03em; line-height: 48px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .w-air[data-tone="green"] .air-num { color: var(--w-green); }
+  .w-air[data-tone="amber"] .air-num { color: var(--w-amber); }
+  .w-air[data-tone="red"] .air-num { color: var(--w-red); }
+  .w-air[data-tone="grey"] .air-num { color: var(--w-grey); }
+  .tile .air-word { font-size: 14px; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .air-sub { font-size: 12px; color: var(--w-muted); margin-top: 2px; white-space: nowrap; }
+  .tile .air-foot { font-size: 12px; color: var(--w-muted); margin-top: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-air.old .air-foot { color: var(--w-amber); }
+  .tile .air-pollen { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px;
+    padding-left: 14px; border-left: 1px solid var(--w-edge); }
+  .tile .air-phead { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--w-muted); }
+  .tile .air-plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+  .tile .air-prow { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 12px; min-width: 0; }
+  .tile .air-pname { color: var(--w-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .air-plv { font-weight: 600; white-space: nowrap; }
+  .tile .air-plv.air-green { color: var(--w-green); }
+  .tile .air-plv.air-amber { color: var(--w-amber); }
+  .tile .air-plv.air-red { color: var(--w-red); }
+  .tile .air-plv.air-grey { color: var(--w-grey); }
+  .tile .air-pnone { font-size: 13px; color: var(--w-muted); }
+  #widgets.narrow .tile .air-num { font-size: 40px; line-height: 44px; }
+  #widgets.narrow .tile .air-plist { grid-template-columns: 1fr; gap: 3px; }
+  #widgets.narrow .tile .air-prow:nth-child(n+5) { display: none; }
+
+  /* Now playing (m) */
+  .w-nowplaying { gap: 10px; }
+  .np-body { display: flex; align-items: center; gap: 12px; flex: 1; min-height: 0; min-width: 0; }
+  .np-art { width: 46px; height: 46px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, .07); color: var(--w-muted); }
+  .w-nowplaying.active .np-art { background: rgba(111, 182, 232, .16); color: var(--w-blue); }
+  .np-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .np-track { font-size: 17px; font-weight: 600; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-nowplaying.empty .np-track { color: var(--w-muted); font-weight: 500; }
+  .np-artist { font-size: 13px; color: var(--w-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-foot { margin-top: auto; font-size: 12px; color: var(--w-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-nowplaying.active .np-foot { color: var(--w-blue); }
+  .w-nowplaying.old .np-foot { color: var(--w-amber); }
+
+  /* Disk (s) */
+  .w-disk { align-items: center; }
+  .w-disk .lab { align-self: flex-start; }
+  .dk-dial { position: relative; flex: 0 1 76px; width: 76px; max-width: 100%; aspect-ratio: 1; margin-top: 8px; min-height: 0; }
+  .dk-dial svg { display: block; width: 100%; height: 100%; }
+  .dk-back, .dk-bar { fill: none; stroke-width: 9; stroke-linecap: round; }
+  .dk-back { stroke: #24262b; }
+  .dk-bar { stroke: var(--w-green); transition: stroke-dasharray 1s ease, stroke .6s; }
+  .w-disk[data-tone="warn"] .dk-bar { stroke: var(--w-amber); }
+  .w-disk[data-tone="low"] .dk-bar { stroke: var(--w-red); }
+  .dk-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .dk-mid b { font-size: 22px; line-height: 24px; font-variant-numeric: tabular-nums; }
+  .dk-mid span { font-size: 10px; color: var(--w-muted); }
+  .dk-foot { margin-top: auto; font-size: 12px; color: var(--w-muted); white-space: nowrap; }
+  .w-disk.old .dk-foot { color: var(--w-amber); }

@@ -25,6 +25,8 @@ Commands:
                     coordinates it looks the place up by name
   set-github on|off shows your open pull requests and their checks, read
                     with the GitHub CLI (off until set)
+  set-nowplaying on|off
+                    shows what is playing in Music or Spotify (off until set)
   set-calendar <url>  shows your calendar from its secret iCal address (off
                     until set; off takes it away). The address stays on this Mac.
   set-calendar-countdown <words>
@@ -666,14 +668,20 @@ def view():
     for i in range(6, -1, -1):
         day = time.strftime("%Y-%m-%d", time.localtime(now - i * 86400))
         week.append([day[5:]] + (days.get(day) or [0, 0, 0]))
+    cfg = read_config()
+
     weather = state.get("weather")
     if weather and now - weather.get("t", 0) > 3 * 3600:
         weather = None
 
+    air = state.get("air")
+    if not cfg.get("weather") or (air and now - air.get("t", 0) > 3 * 3600):
+        air = None
+
     calendar = state.get("calendar")
     if calendar and now - calendar.get("t", 0) > 12 * 3600:
         calendar = None
-    if not read_config().get("calendar"):
+    if not cfg.get("calendar"):
         calendar = None
 
     mac = state.get("mac")
@@ -688,14 +696,23 @@ def view():
     if battery and now - battery.get("t", 0) > 10 * 60:
         battery = None  # an old reading is worse than none
 
+    disk = state.get("disk")
+    if disk and now - disk.get("t", 0) > 30 * 60:
+        disk = None
+
+    nowplaying = state.get("nowplaying")
+    if not cfg.get("nowplaying") or (nowplaying and now - nowplaying.get("t", 0) > 60):
+        nowplaying = None
+
     return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac, "battery": battery,
+            "air": air, "nowplaying": nowplaying, "disk": disk,
             "chats": chats, "agents": {"recent": recent_chats(state, now, lost), "counts": counts},
             "week": week, "streak": streak(days),
             "history": state.get("history", []), "weather": weather, "calendar": calendar,
-            "active": state.get("active"), "birthday": read_config().get("birthday"),
-            "workdays": read_config().get("workdays"),
+            "active": state.get("active"), "birthday": cfg.get("birthday"),
+            "workdays": cfg.get("workdays"),
             "character": read_character(), "prs": github_prs(state, now),
-            "config": dict(config_view(), github=github_config())}
+            "config": dict(config_view(), github=github_config(), nowplaying={"on": bool(cfg.get("nowplaying"))})}
 
 
 def github_prs(state, now):
@@ -997,7 +1014,7 @@ def app_usage_loop():
 # the first read), WHEN_EMPTY (seconds to wait after None) and WHEN_FAILED
 # (seconds to wait after an error); both default to EVERY.
 
-SOURCES = ("weather", "mac", "battery", "calendar", "prs")
+SOURCES = ("weather", "mac", "battery", "calendar", "prs", "air", "nowplaying", "disk")
 
 
 def source_step(name, mod):
@@ -1191,6 +1208,13 @@ def cmd_set_github(value):
     config["github"] = value == "on"
     save_config(config)
     print("Saved. Your pull requests show within a few minutes." if value == "on" else "Saved. Pull requests are off.")
+
+
+def cmd_set_nowplaying(value):
+    config = read_config()
+    config["nowplaying"] = value == "on"
+    save_config(config)
+    print("Saved. What is playing shows within a minute." if value == "on" else "Saved. Now playing is off.")
 
 
 DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
@@ -1409,6 +1433,8 @@ def main():
         cmd_set_weather_by_name(" ".join(args[1:]))
     elif args[0] == "set-github" and len(args) == 2 and args[1] in ("on", "off"):
         cmd_set_github(args[1])
+    elif args[0] == "set-nowplaying" and len(args) == 2 and args[1] in ("on", "off"):
+        cmd_set_nowplaying(args[1])
     elif args[0] == "set-calendar" and len(args) == 2:
         cmd_set_calendar(args[1])
     elif args[0] == "set-calendar-countdown" and len(args) > 1:

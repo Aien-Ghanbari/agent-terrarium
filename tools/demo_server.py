@@ -56,6 +56,12 @@ def demo(now=None):
                     "hours": [{"h": "%02d:00" % ((time.localtime(now).tm_hour + i) % 24),
                                "temp": 8 - i // 2, "code": 61 if i >= 3 else 3} for i in range(1, 7)]},
         "battery": {"pct": 84, "state": "charging", "mins": 42, "t": now},
+        "air": {"aqi": 28, "pm2_5": 8.2, "pm10": 14.1,
+                "pollen": {"grass": 18.5, "birch": 4.2, "alder": 0.0, "mugwort": 0.0, "olive": 0.0, "ragweed": 0.0},
+                "place": "Paris", "t": now},
+        "nowplaying": {"playing": True, "state": "playing", "track": "Slow Tide", "artist": "Paper Lanterns",
+                       "app": "Music", "t": now},
+        "disk": {"free": 180_000_000_000, "total": 500_000_000_000, "pct": 64, "t": now},
         "prs": {"t": now, "items": [
             {"repo": "my-site", "number": 14, "title": "Dark mode", "checks": "pass", "failed": 0, "updated": "2026-12-11T15:00:00Z"},
             {"repo": "api", "number": 52, "title": "Payment refactor", "checks": "running", "failed": 0, "updated": "2026-12-11T12:00:00Z"},
@@ -73,7 +79,8 @@ def demo(now=None):
                                 {"days": 14, "title": "Tax form due",
                                  "date": time.strftime("%Y-%m-%d", time.localtime(now + 14 * 86400))}]},
         "config": {"calendar": {"connected": True, "read": now - 60, "error": None},
-                   "github": {"on": True, "reason": None}},
+                   "github": {"on": True, "reason": None},
+                   "nowplaying": {"on": True}},
         "active": {"start": now - 3 * 3600, "last": now - 30},
         "birthday": None, "workdays": None, "character": None,
     }
