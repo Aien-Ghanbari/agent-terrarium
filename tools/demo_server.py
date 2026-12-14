@@ -31,7 +31,7 @@ def demo(now=None):
         "usage": {"five_hour": {"pct": 42, "resets": now + 2 * 3600},
                   "seven_day": {"pct": 31, "resets": now + 4 * 86400}, "t": now - 60},
         "now": now,
-        "mac": {"cpu": 25, "gpu": 10, "heat": 0, "mem": 55, "squeeze": 0, "swap": 0.0, "swapping": False},
+        "mac": {"cpu": 25, "gpu": 10, "heat": 0, "mem": 55, "squeeze": 0, "swap": 0.0, "swapping": False, "t": now},
         "chats": [
             {"c": 0, "mood": "working", "project": "demo", "title": "Fix the login form", "tool": "Edit",
              "since": now - 340, "agents": 0, "long": False, "last": None},
