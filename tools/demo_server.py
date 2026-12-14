@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Serves the built page with fixed demo data, so it can be viewed in a
+browser without Claude Code running. It answers like the Mac's server does:
+the page, /events (server-sent events), /state, the manifest and the icons.
+
+  /usr/bin/python3 tools/demo_server.py [port]
+  open http://localhost:8799/
+
+Any key is accepted. Build the page first with tools/build_page.py.
+"""
+
+import base64
+import json
+import os
+import re
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORT = 8799   # the real server uses 8765
+
+
+def demo(now=None):
+    """The same shape as view() in agent_terrarium.py, with fixed numbers."""
+    now = now or time.time()
+    history = [[now - i * 600, 20 + (i % 30), 40 + (i % 50) / 5] for i in range(300, 0, -1)]
+    return {
+        "mood": "working", "sessions": 2,
+        "usage": {"five_hour": {"pct": 42, "resets": now + 2 * 3600},
+                  "seven_day": {"pct": 31, "resets": now + 4 * 86400}, "t": now - 60},
+        "now": now,
+        "mac": {"cpu": 25, "gpu": 10, "heat": 0, "mem": 55, "squeeze": 0, "swap": 0.0, "swapping": False},
+        "chats": [
+            {"c": 0, "mood": "working", "project": "demo", "title": "Fix the login form", "tool": "Edit",
+             "since": now - 340, "agents": 0, "long": False, "last": None},
+            {"c": 1, "mood": "needs", "project": "notes", "title": "Plan the week", "tool": None,
+             "since": now - 90, "agents": 0, "long": False, "last": None},
+            {"c": 2, "mood": "idle", "project": "site", "title": "Write the readme", "tool": None,
+             "since": None, "agents": 0, "long": False, "last": int(now - 600)},
+        ],
+        "week": [["%02d-%02d" % time.localtime(now - i * 86400)[1:3], 20 + i * 7, 3, 9] for i in range(6, -1, -1)],
+        "streak": 5, "history": history,
+        "weather": {"temp": 18.5, "code": 2, "day": 1, "place": "Demo City", "t": now},
+        "active": {"start": now - 3 * 3600, "last": now - 30},
+        "birthday": None, "workdays": None, "character": None,
+    }
+
+
+def page_bytes():
+    with open(os.path.join(ROOT, "index.html"), "rb") as f:
+        return f.read()
+
+
+def page_icon(size):
+    m = re.search(r'sizes="%sx%s" href="data:image/png;base64,([^"]+)"' % (size, size), page_bytes().decode())
+    return base64.b64decode(m.group(1)) if m else None
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        url = urlparse(self.path)
+        key = (parse_qs(url.query).get("key") or [""])[0]
+        if url.path == "/" and not key:
+            # without a key the page looks for the Worker's /live; send it to the demo mode
+            self.send_response(302)
+            self.send_header("Location", "/?key=demo")
+            self.end_headers()
+        elif url.path == "/":
+            self.send_bytes(page_bytes(), "text/html; charset=utf-8")
+        elif url.path == "/state":
+            self.send_bytes(json.dumps(demo()).encode(), "application/json")
+        elif url.path == "/manifest.webmanifest":
+            self.send_bytes(json.dumps({"name": "Agent Terrarium", "short_name": "Terrarium",
+                                        "start_url": "/?key=demo", "display": "standalone"}).encode(),
+                            "application/manifest+json")
+        elif re.fullmatch(r"/icon-(192|512)\.png", url.path) and page_icon(url.path[6:9]):
+            self.send_bytes(page_icon(url.path[6:9]), "image/png")
+        elif url.path == "/events":
+            self.send_events()
+        else:
+            self.send_error(404)
+
+    def send_bytes(self, body, kind):
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_events(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            while True:
+                self.wfile.write(("data: " + json.dumps(demo()) + "\n\n").encode())
+                self.wfile.flush()
+                time.sleep(10)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else PORT
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.daemon_threads = True
+    print("Demo page on http://localhost:%d/" % port)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

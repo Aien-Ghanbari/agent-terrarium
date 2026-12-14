@@ -1,0 +1,112 @@
+  /* ---------- moods ---------- */
+  .pet.idle .baby { animation: bob 3s ease-in-out infinite; }
+  .pet.idle .eyes { animation: blink 5s infinite; transform-origin: 50% 40%; }
+  .pet.working .baby { animation: bob 1.6s ease-in-out infinite; }
+  .pet.working .eyes { animation: peek 9s ease-in-out infinite; }
+  .pet.needs .baby { animation: hop .7s ease-in-out infinite; }
+  .pet.needs .armR { animation: wave .35s steps(1) infinite; }
+  .pet.needs .armL { animation: wave .35s steps(1) infinite .17s; }
+  .pet.needs .bubble { opacity: 1; animation: pulse 1s ease-in-out infinite; }
+  .pet.done .baby { animation: jump .7s ease-out 3; }
+  .pet.done .bubble, .pet.failed .bubble { opacity: 1; }
+  .pet.failed .baby { animation: shake .4s ease-in-out 4; }
+  .pet.sleep .baby { animation: bob 6s ease-in-out infinite; }
+  .pet.sleep .eyes { transform: scaleY(.25); transform-origin: 50% 45%; }
+  .pet.sleep .zzz { opacity: 1; }
+
+  /* ---------- what he is doing right now ---------- */
+  .walker.walking .legA { animation: step .3s steps(1) infinite; }
+  .walker.walking .legB { animation: step .3s steps(1) infinite .15s; }
+  .walker.faceL .gaze { transform: translateX(-.8px); }
+  .walker.faceR .gaze { transform: translateX(.8px); }
+  .walker.r-jump .baby { animation: jump .55s ease-out 2; }
+  .walker.r-spin .baby { animation: spin .9s ease-in-out; transform-origin: center; }
+  .walker.r-wave .armL { animation: wave .35s steps(1) 4 .17s; }
+  .walker.r-wave .armR { animation: wave .35s steps(1) 4; }
+  .walker.r-giggle .baby { animation: shake .25s ease-in-out 5; }
+  .walker.r-giggle .eyes, .walker.r-love .eyes, .walker.petting .eyes, .walker.stretch .eyes {
+    transform: scaleY(.3); transform-origin: 50% 40%; animation: none;
+  }
+  .walker.r-love .heart { animation: love 1.6s ease-out; }
+  .walker.r-love .bubble { opacity: 0 !important; }
+  .walker.r-wake .baby { animation: jump .5s ease-out; }
+  .walker.r-wake .eyes { transform: none; animation: none; }
+  .walker.r-wake .zzz { opacity: 0; }
+  /* petted: hearts, then he dozes off under the finger */
+  .walker.petting .baby { animation: bob 2s ease-in-out infinite; }
+  /* robots don't breathe: standing still is standing still, working or not */
+  .pet.robot.idle .baby, .pet.robot.working .baby, .pet.robot.sleep .baby, .walker.petting .pet.robot .baby { animation: none; }
+  .pet.robot.x-sad .baby { animation: none !important; }
+  .walker.dozing .eyes { transform: scaleY(.15); }
+  .walker.dozing .zzz { opacity: 1; }
+  .walker.dozing .smile { display: none; }
+  .hp { position: absolute; color: var(--c); font-size: calc(var(--k, 1) * min(4vw, 5.5vh)); pointer-events: none;
+        animation: hp 1.3s ease-out forwards; }
+  /* picked up: legs dangle, arms up, and a plop when let go */
+  .walker.held { z-index: 4; }
+  .walker.held .legA { animation: dangle .4s ease-in-out infinite alternate; }
+  .walker.held .legB { animation: dangle .4s ease-in-out infinite alternate-reverse; }
+  .walker.held .armL, .walker.held .armR { transform: translateY(-1.6px); animation: none; }
+  .walker.held .baby { animation: none; }
+  .walker.plop .baby { animation: plop .45s ease-out; transform-origin: 50% 100%; }
+  /* the break knock and the stretch afterwards */
+  .walker.knockhit .armR { transform: translate(-1px, -1.2px) scale(1.5); }
+  .walker.stretch .armL, .walker.stretch .armR { animation: stretch 2.4s ease-in-out; }
+  .walker.stretch .baby { animation: tall 2.4s ease-in-out; transform-origin: 50% 100%; }
+  .ring { position: fixed; border: 3px solid rgba(232, 228, 220, .55); border-radius: 50%;
+          pointer-events: none; animation: ring .7s ease-out forwards; z-index: 6; }
+
+  /* the close-up: he walks up to the screen and looks at you */
+  #usage { transition: opacity 1s; }
+  #stage.close #usage { opacity: 0 !important; }
+  .walker.close .caption, .walker.close .zzz, .walker.close .bubble { opacity: 0 !important; }
+  .walker.close { z-index: 5; }
+  .walker.near .shine { opacity: 1; }
+  /* up close his body covers the screen; on a narrow screen his eyes move
+     closer together and get smaller so both still fit */
+  .eyeL, .eyeR { transform-box: fill-box; transform-origin: center; transition: transform 3s ease-out; }
+  .walker.near .eyeL, .walker.near .eyeR { transition: transform 3.4s ease-in; }
+  .walker.near .baby, .walker.near .armL, .walker.near .armR { animation: none !important; }
+  .walker.near .sweat, .walker.near .puffs, .walker.near .mouth, .walker.near .tongue { display: none; }
+  .walker.near .eye { transform: none; }
+  .walker.near .eyeL { transform: translateX(var(--dx)) scale(var(--es)); }
+  .walker.near .eyeR { transform: translateX(calc(-1 * var(--dx))) scale(var(--es)); }
+  .walker.near.faceL .gaze { transform: translateX(-.3px); }
+  .walker.near.faceR .gaze { transform: translateX(.3px); }
+  .walker.stare .eyes { animation: blink 2.6s infinite; transform-origin: 50% 40%; transform: none; }
+
+  /* drawing styles */
+  body.soft .pet svg, body.soft .mini svg, body.soft .chat svg { shape-rendering: geometricPrecision; }
+  body.outline .body { stroke: rgba(0, 0, 0, .5); stroke-width: .25; }
+  body.outline .piece { stroke: none; }
+
+  @keyframes bob    { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-.35px); } }
+  @keyframes hop    { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-.9px); } }
+  @keyframes jump   { 0%,100% { transform: translateY(0); } 40% { transform: translateY(-2.2px); } }
+  @keyframes shake  { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-.4px); } 75% { transform: translateX(.4px); } }
+  @keyframes blink  { 0%,94%,100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+  @keyframes peek   { 0%,70%,100% { transform: translateX(0); } 78%,86% { transform: translateX(.5px); } }
+  @keyframes look   { 0%,100% { transform: translateX(0); } 33% { transform: translateX(.6px); } 66% { transform: translateX(-.6px); } }
+  @keyframes step   { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-.6px); } }
+  @keyframes wave   { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+  @keyframes pulse  { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+  @keyframes float  { 0% { transform: translate(0,0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(2px,-4px); opacity: 0; } }
+  @keyframes drip   { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(2px); opacity: 0; } }
+  @keyframes spin   { to { transform: rotate(360deg); } }
+  @keyframes pant   { 0%,100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(.3px) scaleY(.96); } }
+  @keyframes puff   { 0% { opacity: 0; transform: translate(0,0); } 30% { opacity: .8; } 100% { opacity: 0; transform: translate(-2px,-1px); } }
+  @keyframes twinkle { 0%,100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.25) rotate(45deg); } }
+  @keyframes dangle { from { transform: translateX(-.4px) rotate(-12deg); } to { transform: translateX(.4px) rotate(12deg); } }
+  @keyframes plop   { 0% { transform: scale(1.15, .75); } 60% { transform: scale(.95, 1.08); } 100% { transform: none; } }
+  @keyframes stretch { 0%,100% { transform: translateY(0); } 25%,75% { transform: translateY(-3.5px); } }
+  @keyframes tall   { 0%,100% { transform: scaleY(1); } 25%,75% { transform: scaleY(1.08); } }
+  @keyframes ring   { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+  @keyframes hp     { from { transform: translate(0,0) scale(.6); opacity: 0; } 20% { opacity: 1; } to { transform: translate(0,-140%) scale(1.1); opacity: 0; } }
+  @keyframes love {
+    0%   { opacity: 0; transform: translate(-50%, 20%) scale(.5); }
+    25%  { opacity: 1; transform: translate(-50%, 0) scale(1.2); }
+    70%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -60%) scale(1); }
+  }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+

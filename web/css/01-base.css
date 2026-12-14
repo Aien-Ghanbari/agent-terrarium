@@ -1,0 +1,37 @@
+  :root {
+    --bg: #000;
+    --text: #e8e4dc;
+    --dim: #8a857c;
+    --track: #1c1b19;
+    --accent: #c3b1f5;
+    --green: #6fbf73;
+    --amber: #e0a43c;
+    --red: #e0604f;
+    --blue: #7fb6e8;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; position: relative;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* where the screen is safe from the notch, the Dynamic Island and the home bar */
+  #safe {
+    position: fixed; inset: 0; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  /* Everything moves: the babies walk around one half of the screen, the
+     usage panel drifts in the other, and every few minutes they swap halves. */
+  /* --k is the babies' size; registered so it can shrink and grow smoothly */
+  @property --k { syntax: "<number>"; inherits: true; initial-value: 1; }
+  #stage { position: absolute; inset: 0; transition: opacity 2s ease, --k 1.5s ease-in-out; }
+  .walker, #usage { position: absolute; left: 0; top: 0; }
+  #usage { will-change: transform; transform-origin: 0 0; }
+  .walker { transform-origin: 0 0; }
+
