@@ -20,6 +20,8 @@ Commands:
   set-weather <place> [<latitude> <longitude>]
                     shows that place's weather (off until set); without
                     coordinates it looks the place up by name
+  set-github on|off shows your open pull requests and their checks, read
+                    with the GitHub CLI (off until set)
   install           adds the status line, hooks and launchd job
   uninstall         takes them all out again
   url               prints the address to open on the phone
@@ -620,7 +622,23 @@ def view():
             "history": state.get("history", []), "weather": weather,
             "active": state.get("active"), "birthday": read_config().get("birthday"),
             "workdays": read_config().get("workdays"),
-            "character": read_character()}
+            "character": read_character(), "prs": github_prs(state, now),
+            "config": {"github": github_config()}}
+
+
+def github_prs(state, now):
+    """The pull requests for the page: only while GitHub is on and the read is fresh."""
+    prs = state.get("prs")
+    if read_config().get("github") and prs and now - prs.get("t", 0) < 30 * 60:
+        return prs
+    return None
+
+
+def github_config():
+    """What the page's settings show about GitHub: on or off, and why it is hidden."""
+    from sources import prs
+    on = bool(read_config().get("github"))
+    return {"on": on, "reason": prs.reason() if on else None}
 
 
 # ---------- web server ----------
@@ -886,7 +904,7 @@ def app_usage_loop():
 # the first read), WHEN_EMPTY (seconds to wait after None) and WHEN_FAILED
 # (seconds to wait after an error); both default to EVERY.
 
-SOURCES = ("weather", "mac", "battery")
+SOURCES = ("weather", "mac", "battery", "prs")
 
 
 def source_step(name, mod):
@@ -1040,6 +1058,15 @@ def cmd_set_weather(name, lat, lon):
     with open(CONFIG_FILE, "w") as f:
         json.dump(config, f)
     print("Saved. The weather shows within a minute.")
+
+
+def cmd_set_github(value):
+    config = read_config()
+    config["github"] = value == "on"
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(CONFIG_FILE, "w") as f:
+        json.dump(config, f)
+    print("Saved. Your pull requests show within a few minutes." if value == "on" else "Saved. Pull requests are off.")
 
 
 DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
@@ -1256,6 +1283,8 @@ def main():
         cmd_set_weather(args[1], args[2], args[3])
     elif args[0] == "set-weather" and len(args) > 1:
         cmd_set_weather_by_name(" ".join(args[1:]))
+    elif args[0] == "set-github" and len(args) == 2 and args[1] in ("on", "off"):
+        cmd_set_github(args[1])
     elif args[0] == "serve":
         cmd_serve()
     elif args[0] == "install":
