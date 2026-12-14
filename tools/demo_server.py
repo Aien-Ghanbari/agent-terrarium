@@ -42,7 +42,12 @@ def demo(now=None):
         ],
         "week": [["%02d-%02d" % time.localtime(now - i * 86400)[1:3], 20 + i * 7, 3, 9] for i in range(6, -1, -1)],
         "streak": 5, "history": history,
-        "weather": {"temp": 18.5, "code": 2, "day": 1, "place": "Demo City", "t": now},
+        "weather": {"temp": 8, "code": 3, "day": 1, "place": "Paris", "t": now,
+                    "today": {"high": 10, "low": 3, "sunrise": "08:25", "sunset": "16:52",
+                              "rain_from": "18:00", "rain_chance": 60, "wind": 14},
+                    "sun": {"sunrise": "08:25", "sunset": "16:52", "length": 507},
+                    "hours": [{"h": "%02d:00" % ((time.localtime(now).tm_hour + i) % 24),
+                               "temp": 8 - i // 2, "code": 61 if i >= 3 else 3} for i in range(1, 7)]},
         "active": {"start": now - 3 * 3600, "last": now - 30},
         "birthday": None, "workdays": None, "character": None,
     }
