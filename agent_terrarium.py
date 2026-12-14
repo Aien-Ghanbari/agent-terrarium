@@ -49,6 +49,7 @@ Commands:
 
 import base64
 import fcntl
+import hashlib
 import hmac
 import json
 import math
@@ -801,6 +802,19 @@ def page_icon(size):
     return base64.b64decode(m.group(1)) if m else None
 
 
+def page_csp(page, connect=""):
+    """The Content Security Policy for the page: only its own inline script (by
+    hash) runs, styles are inline only, and nothing loads from anywhere else."""
+    hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode()
+                      for s in re.findall(r"<script>(.*?)</script>", page, re.S))
+    return ("default-src 'none'; script-src %s; style-src 'unsafe-inline'; img-src 'self' data:; "
+            "connect-src 'self'%s; manifest-src 'self'; base-uri 'none'; form-action 'none'; "
+            "frame-ancestors 'none'" % (hashes, connect))
+
+
+SAFE_HEADERS = (("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"))
+
+
 class Handler(BaseHTTPRequestHandler):
     def key_ok(self, query):
         given = (query.get("key") or [""])[0]
@@ -823,7 +837,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         if url.path == "/":
-            self.send_file(os.path.join(HERE, "index.html"), "text/html; charset=utf-8")
+            with open(os.path.join(HERE, "index.html"), encoding="utf-8") as f:
+                page = f.read()
+            self.send_bytes(page.encode("utf-8"), "text/html; charset=utf-8",
+                            (("Content-Security-Policy", page_csp(page)),))
         elif url.path == "/state":
             self.send_json(view())
         elif url.path == "/manifest.webmanifest":
@@ -891,14 +908,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_json({"ok": True})
 
-    def send_file(self, path, kind):
-        with open(path, "rb") as f:
-            self.send_bytes(f.read(), kind)
-
-    def send_bytes(self, body, kind):
+    def send_bytes(self, body, kind, extra=()):
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-store")
+        for name, value in SAFE_HEADERS + tuple(extra):
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

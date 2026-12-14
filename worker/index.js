@@ -13,6 +13,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import page from "../index.html";
+import { SAFE_HEADERS, pageCsp } from "./csp.mjs";
 import {
   MAX_SETTINGS_BODY, acknowledgeSettings, enqueueSetting, parseSettingBody, readBodyLimited, sameOrigin,
   validPlaceQuery,
@@ -27,7 +28,10 @@ export default {
 
     if (url.pathname === "/") {
       return new Response(page, {
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+        headers: {
+          "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...SAFE_HEADERS,
+          "content-security-policy": await pageCsp(page, url.host),
+        },
       });
     }
     if (url.pathname === "/manifest.webmanifest") {
