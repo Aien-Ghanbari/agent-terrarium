@@ -20,6 +20,11 @@ Commands:
   set-weather <place> [<latitude> <longitude>]
                     shows that place's weather (off until set); without
                     coordinates it looks the place up by name
+  set-calendar <url>  shows your calendar from its secret iCal address (off
+                    until set; off takes it away). The address stays on this Mac.
+  set-calendar-countdown <words>
+                    Coming up shows only all-day events whose title starts with
+                    one of these words (all: every all-day event)
   install           adds the status line, hooks and launchd job
   uninstall         takes them all out again
   url               prints the address to open on the phone
@@ -607,6 +612,12 @@ def view():
     if weather and now - weather.get("t", 0) > 3 * 3600:
         weather = None
 
+    calendar = state.get("calendar")
+    if calendar and now - calendar.get("t", 0) > 12 * 3600:
+        calendar = None
+    if not read_config().get("calendar"):
+        calendar = None
+
     mac = state.get("mac")
     if mac and now - mac.get("t", 0) < 60:
         mac = {"cpu": mac["cpu"], "gpu": mac["gpu"], "heat": mac["heat"],
@@ -617,10 +628,20 @@ def view():
 
     return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac,
             "chats": chats, "week": week, "streak": streak(days),
-            "history": state.get("history", []), "weather": weather,
+            "history": state.get("history", []), "weather": weather, "calendar": calendar,
+            "config": config_view(),
             "active": state.get("active"), "birthday": read_config().get("birthday"),
             "workdays": read_config().get("workdays"),
             "character": read_character()}
+
+
+def config_view():
+    """The Mac's settings the page may see. The calendar address never goes out:
+    only whether it is connected, when it was last read and the last error."""
+    import sources.calendar as cal
+    connected = bool((read_config().get("calendar") or {}).get("url"))
+    return {"calendar": {"connected": connected, "read": cal.STATUS["read"] if connected else None,
+                         "error": cal.STATUS["error"] if connected else None}}
 
 
 # ---------- web server ----------
@@ -886,7 +907,7 @@ def app_usage_loop():
 # the first read), WHEN_EMPTY (seconds to wait after None) and WHEN_FAILED
 # (seconds to wait after an error); both default to EVERY.
 
-SOURCES = ("weather", "mac")
+SOURCES = ("weather", "mac", "calendar")
 
 
 def source_step(name, mod):
@@ -1040,6 +1061,39 @@ def cmd_set_weather(name, lat, lon):
     with open(CONFIG_FILE, "w") as f:
         json.dump(config, f)
     print("Saved. The weather shows within a minute.")
+
+
+def save_config(config):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(CONFIG_FILE, "w") as f:
+        json.dump(config, f)
+    os.chmod(CONFIG_FILE, 0o600)   # it may hold the calendar's secret address
+
+
+def cmd_set_calendar(url):
+    config = read_config()
+    if url == "off":
+        config.pop("calendar", None)
+        save_config(config)
+        print("The calendar is off.")
+        return
+    if not url.lower().startswith(("https://", "http://", "webcal://")):
+        sys.exit("That is not a web link. Use the secret iCal address from your calendar's settings.")
+    config["calendar"] = {"url": url}
+    save_config(config)
+    print("Saved. The calendar shows within a minute.")
+
+
+def cmd_set_calendar_countdown(text):
+    config = read_config()
+    words = [w for w in text.replace(",", " ").split() if w]
+    if not words or words == ["all"]:
+        config.pop("calendar_countdown", None)
+        print("Coming up shows every all-day event.")
+    else:
+        config["calendar_countdown"] = words
+        print("Coming up shows all-day events starting with: %s." % ", ".join(words))
+    save_config(config)
 
 
 DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
@@ -1256,6 +1310,10 @@ def main():
         cmd_set_weather(args[1], args[2], args[3])
     elif args[0] == "set-weather" and len(args) > 1:
         cmd_set_weather_by_name(" ".join(args[1:]))
+    elif args[0] == "set-calendar" and len(args) == 2:
+        cmd_set_calendar(args[1])
+    elif args[0] == "set-calendar-countdown" and len(args) > 1:
+        cmd_set_calendar_countdown(" ".join(args[1:]))
     elif args[0] == "serve":
         cmd_serve()
     elif args[0] == "install":
