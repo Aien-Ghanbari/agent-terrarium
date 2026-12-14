@@ -1,0 +1,41 @@
+  :root { --care-x: 0px; --care-y: 0px; }
+  body { translate: var(--care-x) var(--care-y); }
+  body.care-dim { filter: brightness(.78); }
+  body.care-night { filter: brightness(.55); }
+  body.care-dark #widgets .tile {
+    background: #000 !important; color: #3a3a3a !important; border-color: #000 !important;
+    transition: background 2s, color 2s, border-color 2s;
+  }
+  body.care-dark #widgets .tile * {
+    background-color: transparent !important; border-color: #080808 !important; box-shadow: none !important;
+    color: #3a3a3a !important; fill: #2a2a2a !important; stroke: #1c1c1c !important;
+    transition: color 2s, fill 2s, stroke 2s, background-color 2s;
+  }
+  body.care-dark #widgets .tile .dial .num { fill: #555 !important; }
+  body.care-dark #strip { filter: none; }
+  body.care-black { background: #000 !important; filter: none !important; }
+  body.care-black #widgets, body.care-black #strip, body.care-black #over,
+  body.care-black .page, body.care-black #dots {
+    opacity: 0; pointer-events: none; transition: opacity 1s;
+  }
+  #care-clock {
+    display: none; position: fixed; z-index: 100; left: 0; top: 0; color: #454545;
+    font: 12px -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums;
+    animation: care-wander 90s linear infinite alternate;
+  }
+  body.care-black #care-clock { display: block; }
+  @keyframes care-wander {
+    0% { left: 3%; top: 4%; }
+    20% { left: 68%; top: 7%; }
+    40% { left: 88%; top: 42%; }
+    60% { left: 57%; top: 87%; }
+    80% { left: 8%; top: 72%; }
+    100% { left: 36%; top: 28%; }
+  }
+  body.oled-care { --w-text: rgba(255,255,255,.85); }
+  body.oled-care .ag-row.needs, body.oled-care .ag-card { transition: background 1s, color 1s; }
+  body.oled-care .ag-row.needs.care-calm { background: #211a10 !important; color: #a8864e !important; }
+  body.oled-care .ag-row.needs.care-calm .ag-what { color: #806b48 !important; }
+  body.oled-care .ag-card.care-calm,
+  body.oled-care .ag-card.needs.care-calm { background: #201d18 !important; color: #aaa295 !important; }
+  body.oled-care .ag-card.care-calm .ag-what { color: #817c72 !important; }
