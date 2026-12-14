@@ -41,6 +41,7 @@
 
     function update(data, home) {
       state = data;
+      if (api.templates) api.templates.sync(data && data.widgets);
       onHome = home !== false;
       draw();
     }

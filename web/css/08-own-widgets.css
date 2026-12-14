@@ -1,0 +1,31 @@
+  /* Your own widgets: fixed layouts and palette, data stays plain text. */
+  .own-stat { display: flex; align-items: baseline; gap: 5px; margin: auto 0 2px; }
+  .own-value { font-size: clamp(24px, 5vw, 42px); line-height: 1; font-weight: 650; color: var(--w-text); }
+  .own-unit { color: var(--w-muted); font-size: 15px; }
+  .own-sub, .own-footer { color: var(--w-muted); font-size: 12px; line-height: 1.35; }
+  .own-gauge { width: min(58%, 150px); flex: 1; min-height: 0; align-self: center; }
+  .own-gauge svg { width: 100%; height: 100%; overflow: visible; }
+  .own-back, .own-arc { fill: none; stroke-width: 7; stroke-linecap: round; }
+  .own-back { stroke: rgba(255,255,255,.12); }
+  .own-arc { stroke: var(--w-blue); }
+  .own-arc[data-tone="green"] { stroke: var(--w-green); }
+  .own-arc[data-tone="amber"] { stroke: var(--w-amber); }
+  .own-arc[data-tone="red"] { stroke: var(--w-red); }
+  .own-arc[data-tone="purple"] { stroke: var(--w-purple); }
+  .own-arc[data-tone="grey"] { stroke: var(--w-grey); }
+  .own-gauge-value { fill: var(--w-text); font-size: 19px; font-weight: 650; }
+  .own-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; min-height: 0; }
+  .own-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  .own-row-sub { grid-column: 1; color: var(--w-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .own-row-right { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--w-muted); font-size: 11px; white-space: nowrap; }
+  .own-row-right[data-tone="green"], .own-value[data-tone="green"] { color: var(--w-green); }
+  .own-row-right[data-tone="amber"], .own-value[data-tone="amber"] { color: var(--w-amber); }
+  .own-row-right[data-tone="red"], .own-value[data-tone="red"] { color: var(--w-red); }
+  .own-row-right[data-tone="blue"], .own-value[data-tone="blue"] { color: var(--w-blue); }
+  .own-row-right[data-tone="purple"], .own-value[data-tone="purple"] { color: var(--w-purple); }
+  .own-row-right[data-tone="grey"], .own-value[data-tone="grey"] { color: var(--w-grey); }
+  .own-title { margin: 8px 0 4px; font-size: 20px; font-weight: 600; }
+  .own-line { color: var(--w-muted); font-size: 13px; line-height: 1.4; }
+  .own-empty { margin: auto 0; color: var(--w-muted); font-size: 14px; }
+  #widgets.narrow .own-row-title { font-size: 12px; }
+  #widgets.narrow .own-title { font-size: 17px; }

@@ -40,16 +40,24 @@ Commands:
                     mon-fri, sun-thu or mon,wed,fri (all: every day)
   set-character <file or https link>
                     loads your own character (none takes it away)
+  add-widget <folder>
+                    adds and checks one of your own widgets
+  remove-widget <id>
+                    removes one of your own widgets
+  widgets           lists your own widgets
 """
 
 import base64
 import fcntl
 import hmac
 import json
+import math
 import os
 import secrets
 import shlex
 import re
+import signal
+import select
 import shutil
 import socket
 import struct
@@ -107,6 +115,11 @@ PLACE_URL = "https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
 SETTINGS_BODY_MAX = 8192
 PLACE_QUERY_MAX = 100
+WIDGET_MAX_OUTPUT = 16 * 1024
+WIDGET_TIMEOUT = 10
+WIDGET_TONES = {"green", "amber", "red", "blue", "purple", "grey"}
+WIDGET_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
+WIDGET_TEMPLATES = {"stat", "gauge", "list", "text"}
 
 
 # ---------- the state file ----------
@@ -117,7 +130,7 @@ def empty_state():
 
 def read_state():
     try:
-        with open(STATE_FILE) as f:
+        with open(os.path.join(DATA_DIR, "state.json")) as f:
             return json.load(f)
     except (OSError, ValueError):
         return empty_state()
@@ -127,27 +140,28 @@ def change_state(change):
     """Read the state, let `change` edit it, and save it, all under a lock
     (several hooks can run at the same time)."""
     os.makedirs(DATA_DIR, exist_ok=True)
-    with open(LOCK_FILE, "w") as lock:
+    with open(os.path.join(DATA_DIR, "state.lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         state = read_state()
         change(state)
         state["updated"] = time.time()
-        tmp = STATE_FILE + ".tmp"
+        tmp = os.path.join(DATA_DIR, "state.json.tmp")
         with open(tmp, "w") as f:
             json.dump(state, f)
-        os.replace(tmp, STATE_FILE)
+        os.replace(tmp, os.path.join(DATA_DIR, "state.json"))
 
 
 def log(text):
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
-        with open(LOG_FILE, "a") as f:
+        log_file = os.path.join(DATA_DIR, "log.txt")
+        with open(log_file, "a") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + text + "\n")
         # keep the log small
-        if os.path.getsize(LOG_FILE) > 200_000:
-            with open(LOG_FILE) as f:
+        if os.path.getsize(log_file) > 200_000:
+            with open(log_file) as f:
                 lines = f.readlines()[-500:]
-            with open(LOG_FILE, "w") as f:
+            with open(log_file, "w") as f:
                 f.writelines(lines)
     except OSError:
         pass
@@ -707,11 +721,20 @@ def view():
     if not cfg.get("nowplaying") or (nowplaying and now - nowplaying.get("t", 0) > 60):
         nowplaying = None
 
+    own_widgets = {}
+    values = state.get("widgets") or {}
+    for config, _ in widget_configs():
+        own_widgets[config["id"]] = {
+            "name": config["name"], "template": config["template"],
+            "sizes": config["sizes"], "data": values.get(config["id"]),
+        }
+
     return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac, "battery": battery,
             "air": air, "nowplaying": nowplaying, "disk": disk,
             "chats": chats, "agents": {"recent": recent_chats(state, now, lost), "counts": counts},
             "week": week, "streak": streak(days),
             "history": state.get("history", []), "weather": weather, "calendar": calendar,
+            "widgets": own_widgets,
             "active": state.get("active"), "birthday": cfg.get("birthday"),
             "workdays": cfg.get("workdays"),
             "character": read_character(), "prs": github_prs(state, now),
@@ -923,6 +946,7 @@ def cmd_preview(port=8766):
     import threading
     for name in SOURCES:
         threading.Thread(target=source_loop, args=(name,), daemon=True).start()
+    threading.Thread(target=own_widgets_loop, daemon=True).start()
     print("Preview on Wi-Fi:  http://%s:%d/?key=%s" % (local_ip(), port, read_key()))
     print("Ctrl-C stops it.")
     cmd_serve(port)
@@ -1137,11 +1161,291 @@ def source_loop(name):
         time.sleep(source_step(name, mod))
 
 
+# ---------- your own widgets ----------
+
+class WidgetError(ValueError):
+    pass
+
+
+def widget_dir():
+    return os.path.join(DATA_DIR, "widgets")
+
+
+def validate_widget_config(raw):
+    if not isinstance(raw, dict):
+        raise WidgetError("widget.json must be an object")
+    wid = raw.get("id")
+    if not isinstance(wid, str) or not WIDGET_ID.fullmatch(wid):
+        raise WidgetError("id must use lowercase letters, numbers, - or _")
+    name = raw.get("name")
+    if not isinstance(name, str) or not name.strip() or len(name) > 80:
+        raise WidgetError("name must be 1 to 80 characters")
+    template = raw.get("template")
+    if not isinstance(template, str) or template not in WIDGET_TEMPLATES:
+        raise WidgetError("template must be stat, gauge, list or text")
+    sizes = raw.get("sizes")
+    if (not isinstance(sizes, list) or not sizes or
+            any(size not in ("s", "m", "l") for size in sizes) or len(set(sizes)) != len(sizes)):
+        raise WidgetError("sizes must be a non-empty list of unique s, m or l values")
+    every = raw.get("every")
+    if isinstance(every, bool) or not isinstance(every, int) or every < 30:
+        raise WidgetError("every must be at least 30 seconds")
+    command = raw.get("command")
+    if (not isinstance(command, list) or not command or
+            any(not isinstance(arg, str) or not arg or len(arg) > 4096 for arg in command)):
+        raise WidgetError("command must be a list of non-empty argument strings")
+    if sum(len(arg) for arg in command) > 8192:
+        raise WidgetError("command is too long")
+    return {"id": wid, "name": name, "template": raw["template"], "sizes": sizes[:],
+            "every": every, "command": command[:]}
+
+
+def read_widget_config(folder):
+    path = os.path.join(folder, "widget.json")
+    try:
+        if os.path.getsize(path) > WIDGET_MAX_OUTPUT:
+            raise WidgetError("widget.json is too large")
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except WidgetError:
+        raise
+    except (OSError, UnicodeError, ValueError):
+        raise WidgetError("widget.json is missing or invalid JSON")
+    config = validate_widget_config(raw)
+    if os.path.basename(os.path.abspath(folder)) != config["id"]:
+        raise WidgetError("folder name must match widget id")
+    return config
+
+
+def widget_configs(log_invalid=False):
+    folder = widget_dir()
+    try:
+        entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
+    except OSError:
+        return []
+    configs = []
+    for entry in entries:
+        if not entry.is_dir(follow_symlinks=False):
+            continue
+        try:
+            configs.append((read_widget_config(entry.path), entry.path))
+        except WidgetError as e:
+            if log_invalid:
+                log("own widget %s: %s" % (entry.name, e))
+    return configs
+
+
+def _widget_text(source, key, result, required=False, limit=None):
+    if key not in source:
+        if required:
+            raise WidgetError("missing " + key)
+        return
+    value = source[key]
+    if not isinstance(value, str) or (limit is not None and len(value) > limit):
+        raise WidgetError("invalid " + key)
+    result[key] = value
+
+
+def _widget_tone(source, result):
+    if "tone" not in source:
+        return
+    tone = source["tone"]
+    if not isinstance(tone, str):
+        raise WidgetError("invalid tone")
+    if tone in WIDGET_TONES:
+        result["tone"] = tone
+
+
+def validate_widget_data(template, raw):
+    if not isinstance(raw, dict):
+        raise WidgetError("output must be a JSON object")
+    result = {}
+    if template == "stat":
+        value = raw.get("value")
+        if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+            raise WidgetError("stat value must be text or a number")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise WidgetError("stat value must be finite")
+        result["value"] = value
+        _widget_text(raw, "label", result, required=True)
+        for key in ("unit", "sub"):
+            _widget_text(raw, key, result)
+        _widget_tone(raw, result)
+    elif template == "gauge":
+        value = raw.get("value")
+        if (isinstance(value, bool) or not isinstance(value, (int, float)) or
+                not 0 <= value <= 100 or not math.isfinite(value)):
+            raise WidgetError("gauge value must be a number from 0 to 100")
+        result["value"] = value
+        _widget_text(raw, "label", result, required=True)
+        for key in ("text", "sub"):
+            _widget_text(raw, key, result)
+        _widget_tone(raw, result)
+    elif template == "list":
+        _widget_text(raw, "label", result, required=True)
+        items = raw.get("items")
+        if not isinstance(items, list) or len(items) > 8:
+            raise WidgetError("list items must be an array of at most 8 rows")
+        result["items"] = []
+        for item in items:
+            if not isinstance(item, dict):
+                raise WidgetError("list row must be an object")
+            row = {}
+            _widget_text(item, "title", row, required=True)
+            for key in ("sub", "right"):
+                _widget_text(item, key, row)
+            _widget_tone(item, row)
+            result["items"].append(row)
+        _widget_text(raw, "footer", result)
+    elif template == "text":
+        _widget_text(raw, "label", result, required=True)
+        _widget_text(raw, "title", result, required=True)
+        lines = raw.get("lines")
+        if not isinstance(lines, list) or not lines or len(lines) > 6 or any(not isinstance(line, str) for line in lines):
+            raise WidgetError("text lines must be an array of 1 to 6 strings")
+        result["lines"] = lines[:]
+    else:
+        raise WidgetError("unknown template")
+    return result
+
+
+def run_widget_command(config, folder):
+    try:
+        proc = subprocess.Popen(config["command"], cwd=folder, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        raise WidgetError("could not start command")
+    output = bytearray()
+    deadline = time.monotonic() + WIDGET_TIMEOUT
+    try:
+        fd = proc.stdout.fileno()
+        os.set_blocking(fd, False)
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise WidgetError("command timed out")
+            ready, _, _ = select.select([fd], [], [], min(remaining, 0.1))
+            if ready:
+                chunk = os.read(fd, min(4096, WIDGET_MAX_OUTPUT + 1 - len(output)))
+                if not chunk:
+                    break
+                output.extend(chunk)
+                if len(output) > WIDGET_MAX_OUTPUT:
+                    raise WidgetError("output exceeds 16 KB")
+        try:
+            status = proc.wait(timeout=max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            raise WidgetError("command timed out")
+        if status:
+            raise WidgetError("command exited with an error")
+    except WidgetError:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+        proc.wait()
+        raise
+    finally:
+        proc.stdout.close()
+    try:
+        raw = json.loads(output.decode("utf-8"))
+    except (UnicodeError, ValueError):
+        raise WidgetError("output is not valid JSON")
+    return validate_widget_data(config["template"], raw)
+
+
+def widget_step(config, folder):
+    try:
+        result = run_widget_command(config, folder)
+    except WidgetError as e:
+        log("own widget %s failed: %s" % (config["id"], e))
+        result = None
+
+    def change(state):
+        values = state.setdefault("widgets", {})
+        if result is None:
+            values.pop(config["id"], None)
+        else:
+            values[config["id"]] = result
+    change_state(change)
+    return result
+
+
+def own_widget_loop(config, folder):
+    while os.path.isdir(folder):
+        try:
+            config = read_widget_config(folder)
+        except WidgetError as e:
+            log("own widget %s: %s" % (config["id"], e))
+            return
+        widget_step(config, folder)
+        next_read = time.monotonic() + config["every"]
+        while os.path.isdir(folder) and time.monotonic() < next_read:
+            time.sleep(min(1, max(0, next_read - time.monotonic())))
+
+
+def own_widgets_loop():
+    import threading
+    active = {}
+    while True:
+        active = {wid: thread for wid, thread in active.items() if thread.is_alive()}
+        for config, folder in widget_configs():
+            if config["id"] not in active:
+                thread = threading.Thread(target=own_widget_loop, args=(config, folder), daemon=True)
+                active[config["id"]] = thread
+                thread.start()
+        time.sleep(1)
+
+
+def cmd_add_widget(folder):
+    try:
+        config = read_widget_config(os.path.abspath(folder))
+    except WidgetError as e:
+        sys.exit("Cannot add widget: " + str(e))
+    target_root = widget_dir()
+    target = os.path.join(target_root, config["id"])
+    if os.path.exists(target):
+        sys.exit("A widget with that id is already installed.")
+    os.makedirs(target_root, exist_ok=True)
+    shutil.copytree(os.path.abspath(folder), target)
+    result = widget_step(config, target)
+    print("Added %s." % config["name"])
+    if result is None:
+        print("No data; see ~/.agent-terrarium/log.txt.")
+    else:
+        print(json.dumps(result, ensure_ascii=False))
+
+
+def cmd_remove_widget(wid):
+    if not isinstance(wid, str) or not WIDGET_ID.fullmatch(wid):
+        sys.exit("Invalid widget id.")
+    target = os.path.join(widget_dir(), wid)
+    if not os.path.isdir(target):
+        sys.exit("No such widget.")
+    shutil.rmtree(target)
+
+    def change(state):
+        state.setdefault("widgets", {}).pop(wid, None)
+    change_state(change)
+    print("Removed %s." % wid)
+
+
+def cmd_widgets():
+    configs = widget_configs(log_invalid=True)
+    if not configs:
+        print("No own widgets added.")
+        return
+    for config, _ in configs:
+        print("%s (%s; %s)" % (config["id"], config["name"], config["template"]))
+
+
 def cmd_run():
     import threading
     threading.Thread(target=app_usage_loop, daemon=True).start()
     for name in SOURCES:
         threading.Thread(target=source_loop, args=(name,), daemon=True).start()
+    widget_configs(log_invalid=True)
+    threading.Thread(target=own_widgets_loop, daemon=True).start()
     worker = read_worker()
     if worker:
         cmd_push_loop(worker)
@@ -1616,6 +1920,12 @@ def main():
         cmd_set_birthday(args[1])
     elif args[0] == "set-workdays" and len(args) > 1:
         cmd_set_workdays(" ".join(args[1:]))
+    elif args[0] == "add-widget" and len(args) == 2:
+        cmd_add_widget(args[1])
+    elif args[0] == "remove-widget" and len(args) == 2:
+        cmd_remove_widget(args[1])
+    elif args[0] == "widgets" and len(args) == 1:
+        cmd_widgets()
     else:
         print(__doc__)
 

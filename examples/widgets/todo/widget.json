@@ -1,0 +1,8 @@
+{
+  "id": "todo",
+  "name": "To do",
+  "template": "list",
+  "sizes": ["m", "l"],
+  "every": 60,
+  "command": ["/usr/bin/python3", "read.py"]
+}
