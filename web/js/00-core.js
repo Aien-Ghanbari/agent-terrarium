@@ -113,6 +113,7 @@
           if (!failed[w.id]) console.error("widget " + w.id + " failed", e);
           failed[w.id] = true;
         }
+        if (window.EditMode) window.EditMode.decorate(el);
       });
       Object.keys(tiles).forEach((id) => {
         if (keep[id]) return;
@@ -146,8 +147,9 @@
       });
     }
 
-    // Future V14 tile drag handling can persist a drop here.
-    function tileDragHook(id, page) { /* V14: update the tile's saved page */ }
+    function tileDragHook(id, page) {
+      if (window.EditMode) window.EditMode.pageChanged(id, page, pageIndex);
+    }
 
     function go(i) {
       const root = document.getElementById("widgets");
@@ -168,6 +170,10 @@
                          tile: event.target.closest(".tile") };
       });
       root.addEventListener("pointerup", (event) => {
+        if (window.EditMode && window.EditMode.pointerUp(event)) {
+          pointerStart = null;
+          return;
+        }
         if (!pointerStart || (pointerStart.id !== undefined && pointerStart.id !== event.pointerId)) return;
         const start = pointerStart;
         pointerStart = null;
@@ -213,6 +219,6 @@
     }
 
     addEventListener("resize", schedule);
-    const api = { widget, update, go, placeholder, widgets: () => registry.slice(), grid: null };
+    const api = { widget, update, go, tileDragHook, placeholder, widgets: () => registry.slice(), grid: null };
     return api;
   })();

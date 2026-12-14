@@ -1,0 +1,71 @@
+  #p-settings { overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+  #p-settings .wrap {
+    position: relative; left: auto; top: auto; transform: none !important;
+    width: min(94vw, 920px); max-width: none; margin: 0 auto; padding: max(24px, env(safe-area-inset-top)) 0 12vh;
+  }
+  .settings-title { margin: 0 0 4px; font-size: clamp(30px, 5vw, 42px); }
+  .setting-intro { color: var(--dim); margin: 0 0 18px; font-size: 15px; line-height: 1.45; }
+  .setting-section { padding: 18px 0; border-top: 1px solid #25231f; }
+  .setting-section h2 { margin: 0 0 10px; font-size: 22px; color: var(--text); }
+  .setting-section > .setting-intro { margin-bottom: 14px; }
+  .setting-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; }
+  .setting-copy { flex: 1 1 180px; min-width: 180px; }
+  .setting-copy strong { display: block; font-size: 15px; font-weight: 600; }
+  .setting-copy small, .setting-unavailable { display: block; margin-top: 3px; color: var(--dim); font-size: 12px; }
+  .setting-field { display: flex; flex: 1 1 180px; flex-direction: column; gap: 5px; color: var(--dim); font-size: 12px; }
+  .setting-field input, .setting-size, .setting-textarea {
+    min-width: 0; border: 1px solid #393630; border-radius: 9px; padding: 9px 10px;
+    color: var(--text); background: #171614; font: inherit; font-size: 14px;
+  }
+  .setting-field input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .setting-field input[type="file"] { max-width: 100%; }
+  .setting-field input[type="number"] { flex: 0 1 82px; }
+  .setting-field:has(input[type="number"]) { flex: 0 1 130px; }
+  .setting-actions, .setting-choices, .setting-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  .setting-action, .setting-choice, .setting-order, .setting-result {
+    border: 1px solid #393630; border-radius: 9px; padding: 8px 11px; color: var(--text);
+    background: #191815; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .setting-action:disabled { opacity: .5; }
+  .setting-choice.on { border-color: var(--accent); color: var(--accent); }
+  .setting-check { display: inline-flex; align-items: center; gap: 5px; color: var(--text); font-size: 13px; }
+  .setting-check input { accent-color: var(--accent); }
+  .setting-status { min-height: 1.2em; margin: 5px 0; color: var(--dim); font-size: 13px; }
+  .setting-status.error { color: var(--red); }
+  .setting-widget-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 16px; }
+  .setting-widget { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; padding: 7px 0; border-bottom: 1px solid #211f1c; }
+  .setting-widget-name { display: flex; flex: 1 1 110px; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
+  .setting-widget-name input { accent-color: var(--accent); }
+  .setting-size { flex: 0 0 58px; padding: 6px; }
+  .setting-order { padding: 5px 9px; }
+  .setting-results { display: flex; flex-wrap: wrap; gap: 7px; }
+  .setting-result { text-align: left; }
+  .setting-textarea { width: 100%; resize: vertical; }
+  .edit-toolbar {
+    position: absolute; z-index: 20; top: 8px; right: 8px; display: flex; gap: 8px;
+  }
+  .edit-toolbar > button, .edit-add-list button {
+    border: 1px solid #5b554b; border-radius: 10px; padding: 9px 12px; color: var(--text);
+    background: #211f1c; font: inherit; font-size: 13px;
+  }
+  .edit-add-list {
+    position: absolute; top: 42px; right: 0; width: min(280px, 78vw); max-height: 55vh;
+    overflow: auto; padding: 8px; border: 1px solid #454039; border-radius: 12px; background: #111;
+  }
+  .edit-add-list button { width: 100%; margin: 3px 0; text-align: left; }
+  .edit-add-list p { color: var(--dim); font-size: 13px; }
+  #widgets.editing .tile { outline: 1px dashed rgba(240, 180, 76, .55); cursor: grab; }
+  #widgets.editing .tile-dragging { z-index: 30; opacity: .8; cursor: grabbing; }
+  .tile-edit-tools { position: absolute; z-index: 5; top: 5px; right: 5px; display: flex; gap: 4px; }
+  .tile-edit-tools button {
+    width: 30px; height: 30px; border: 1px solid rgba(255,255,255,.32); border-radius: 50%;
+    color: #fff; background: rgba(15, 14, 12, .85); font: inherit; font-size: 15px; cursor: pointer;
+  }
+  .tile.wiggle { animation: tile-wiggle .22s ease-in-out infinite alternate; }
+  @keyframes tile-wiggle { from { rotate: -.35deg; } to { rotate: .35deg; } }
+  @media (max-width: 560px) {
+    #p-settings .wrap { width: calc(100% - 32px); padding-top: max(18px, env(safe-area-inset-top)); }
+    .setting-section { padding: 14px 0; }
+    .setting-section h2 { font-size: 19px; }
+    .setting-copy { flex-basis: 100%; }
+  }

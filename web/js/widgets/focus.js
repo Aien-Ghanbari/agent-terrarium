@@ -5,6 +5,12 @@
     const DEFAULT_MINS = 25;
     const KEY = "terrarium-focus";
     const pad = (n) => (n < 10 ? "0" : "") + n;
+    function defaultMinutes() {
+      try {
+        const n = Number(localStorage.getItem("terrarium-focus-minutes"));
+        return Number.isInteger(n) && n >= 1 && n <= 240 ? n : DEFAULT_MINS;
+      } catch (e) { return DEFAULT_MINS; }
+    }
 
     function readSaved(storage) {
       try {
@@ -13,7 +19,7 @@
         const raw = JSON.parse(s.getItem(KEY) || "null");
         if (!raw || typeof raw !== "object") return null;
         if (typeof raw.end !== "number" || !isFinite(raw.end) || raw.end <= 0) return null;
-        const mins = typeof raw.mins === "number" && isFinite(raw.mins) && raw.mins > 0 ? raw.mins : DEFAULT_MINS;
+        const mins = typeof raw.mins === "number" && isFinite(raw.mins) && raw.mins > 0 ? raw.mins : defaultMinutes();
         return { end: raw.end, mins };
       } catch (e) { return null; }
     }
@@ -34,7 +40,7 @@
 
     // Current view state: { mode: "idle" | "run" | "done", leftMs, progress (0..1), text, mins }.
     function state(saved, nowMs, defaultMins) {
-      const fallback = typeof defaultMins === "number" && defaultMins > 0 ? defaultMins : DEFAULT_MINS;
+      const fallback = typeof defaultMins === "number" && defaultMins > 0 ? defaultMins : defaultMinutes();
       const mins = saved && saved.mins > 0 ? saved.mins : fallback;
       const total = mins * 60000;
       if (!saved || !saved.end) {
@@ -54,11 +60,11 @@
     // Next stored value after a tap: starts when idle, stops when running or done.
     function toggle(saved, nowMs, defaultMins) {
       if (saved && saved.end) return null;
-      const mins = typeof defaultMins === "number" && defaultMins > 0 ? defaultMins : DEFAULT_MINS;
+      const mins = typeof defaultMins === "number" && defaultMins > 0 ? defaultMins : defaultMinutes();
       return { end: nowMs + mins * 60000, mins };
     }
 
-    const api = { DEFAULT_MINS, KEY, readSaved, writeSaved, formatClock, state, toggle };
+    const api = { DEFAULT_MINS, KEY, defaultMinutes, readSaved, writeSaved, formatClock, state, toggle };
     if (typeof module !== "undefined") module.exports = api;
     return api;
   })();
