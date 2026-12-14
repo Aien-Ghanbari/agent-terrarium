@@ -134,6 +134,7 @@
       function row(parent, chat, now) {
         const info = describe(chat, now);
         const r = node("ag-row " + (chat.mood === "needs" ? "needs" : ""), parent);
+        if (chat.mood === "needs" && window.TerrariumScreen && window.TerrariumScreen.oledCare && CareMath.calmFill(chat, Date.now())) r.classList.add("care-calm");
         r.dataset.c = chat.c;
         avatar(r, chat.c);
         const box = node("ag-txt", r);
@@ -145,6 +146,7 @@
 
       function card(parent, chat, now) {
         const r = node("ag-card" + (chat.mood === "needs" ? " needs" : ""), parent);
+        if (window.TerrariumScreen && window.TerrariumScreen.oledCare && CareMath.calmFill(chat, Date.now())) r.classList.add("care-calm");
         const info = describe(chat, now, true);   // the helpers get their own tag
         r.dataset.c = chat.c;
         const top = node("ag-top", r);

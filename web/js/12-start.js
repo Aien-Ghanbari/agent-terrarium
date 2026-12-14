@@ -15,6 +15,10 @@
   function got(text) {
     data = JSON.parse(text);
     lastHeard = Date.now();
+    const careSignature = JSON.stringify([data.mood, (data.chats || []).map((c) =>
+      [c.c, c.title, c.project, c.mood, c.tool, c.since, c.last, c.agents])]);
+    if (window.careDataSignature !== undefined && window.careDataSignature !== careSignature) window.careLastEvent = lastHeard;
+    window.careDataSignature = careSignature;
     if (setCustom(data.character)) { applyKind(); if (page === "looks") drawLooks(); }
     render();
   }

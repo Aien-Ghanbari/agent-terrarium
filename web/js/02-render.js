@@ -17,12 +17,7 @@
     if (five && lastFive != null && lastFive >= 15 && five.pct < lastFive - 10) cheer();
     if (five) lastFive = five.pct;
 
-    // quiet: nothing for 10 minutes; night: 23:00 to 07:00 and nothing going on
-    const calm = mood === "sleep" || mood === "idle";
-    let cls = settings.style;
-    if (calm && isNight()) cls += " night";
-    else if (calm && now - moodSince > 10 * 60000) cls += " quiet";
-    document.body.className = cls;
+    ["pixel", "soft", "outline"].forEach((style) => document.body.classList.toggle(style, settings.style === style));
 
     updateBabies(lost ? [] : (data && data.chats) || null);
 
