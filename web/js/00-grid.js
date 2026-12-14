@@ -135,6 +135,14 @@
         col: Math.max(0, Math.min(grid.cols - width, cell.col)),
         row: Math.max(0, Math.min(grid.rows - height, cell.row)),
       };
+      // Dropped on other widgets: they swap places with it, as on iOS.
+      const hit = others.filter((p) => p.page === target.page &&
+        p.col < target.col + width && target.col < p.col + SIZES[p.size][0] &&
+        p.row < target.row + height && target.row < p.row + SIZES[p.size][1]);
+      if (hit.length) {
+        const swapped = swap(l, id, origin, target, hit, widgets, grid);
+        if (swapped) return swapped;
+      }
       let best = null, bestScore = Infinity;
       for (let page = 0; page < grid.pages; page++) {
         for (let row = 0; row <= grid.rows - height; row++) {
@@ -156,6 +164,34 @@
       }
       if (best) l.cells[id] = best;
       settle(l, widgets, grid);
+      return l;
+    }
+
+    // The widget goes to target; the ones it lands on (hit) move over by the
+    // same step the other way, into the room it left. Everyone else stays put.
+    // Null when that does not fit (then move() looks for the nearest free cell).
+    function swap(layout, id, origin, target, hit, widgets, grid) {
+      if (!origin) return null;
+      const l = copyLayout(layout);
+      const dp = origin.page - target.page, dc = origin.col - target.col, dr = origin.row - target.row;
+      l.cells[id] = { page: target.page, col: target.col, row: target.row };
+      const moved = hit.map((p) => p.id);
+      hit.forEach((p) => { l.cells[p.id] = { page: p.page + dp, col: p.col + dc, row: p.row + dr }; });
+      const items = resolve(l, widgets).filter((it) => !it.hidden);
+      // it first, then those keeping their cells, then the swapped ones, and
+      // last any with no cell yet, so they cannot take the swapped ones' room
+      const stays = (it) => it.id !== id && moved.indexOf(it.id) < 0;
+      const ordered = items.filter((it) => it.id === id)
+        .concat(items.filter((it) => stays(it) && it.cell))
+        .concat(items.filter((it) => moved.indexOf(it.id) >= 0))
+        .concat(items.filter((it) => stays(it) && !it.cell));
+      const out = place(ordered, grid);
+      // nobody who had room before may lose it
+      const before = place(resolve(layout, widgets).filter((it) => !it.hidden), grid).placed.map((p) => p.id);
+      if (before.some((pid) => !out.placed.some((p) => p.id === pid))) return null;
+      const me = out.placed.find((p) => p.id === id);
+      if (!me || me.col !== target.col || me.row !== target.row) return null;
+      out.placed.forEach((p) => { l.cells[p.id] = { page: p.page, col: p.col, row: p.row }; });
       return l;
     }
 
@@ -268,7 +304,7 @@
       return Math.max(0, Math.min(current + (dx < 0 ? 1 : -1), count - 1));
     }
 
-    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset, page, savePage, gesturePage,
+    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset, page, savePage, gesturePage, swap,
                   move, resize, hide, add, reorder };
     if (typeof module !== "undefined") module.exports = api;
     if (typeof Terrarium !== "undefined") Terrarium.grid = api;
