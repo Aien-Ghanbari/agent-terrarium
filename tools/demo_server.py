@@ -48,6 +48,7 @@ def demo(now=None):
                     "sun": {"sunrise": "08:25", "sunset": "16:52", "length": 507},
                     "hours": [{"h": "%02d:00" % ((time.localtime(now).tm_hour + i) % 24),
                                "temp": 8 - i // 2, "code": 61 if i >= 3 else 3} for i in range(1, 7)]},
+        "battery": {"pct": 84, "state": "charging", "mins": 42, "t": now},
         "active": {"start": now - 3 * 3600, "last": now - 30},
         "birthday": None, "workdays": None, "character": None,
     }

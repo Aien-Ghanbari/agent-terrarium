@@ -886,7 +886,7 @@ def app_usage_loop():
 # the first read), WHEN_EMPTY (seconds to wait after None) and WHEN_FAILED
 # (seconds to wait after an error); both default to EVERY.
 
-SOURCES = ("weather", "mac")
+SOURCES = ("weather", "mac", "battery")
 
 
 def source_step(name, mod):
