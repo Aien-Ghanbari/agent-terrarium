@@ -366,6 +366,45 @@
   #dots.on { opacity: 1; }
   #dots i { width: 8px; height: 8px; border-radius: 50%; background: #3a3833; }
   #dots i.on { background: var(--text); }
+  /* ---------- widgets: the grid, the tiles, the strip ---------- */
+  #widgets, #strip {
+    --w-text: #f1ece3; --w-muted: #a39d93; --w-grey: #8a857c;
+    --w-green: #6cc070; --w-amber: #f0b44c; --w-red: #e8736c;
+    --w-blue: #6fb6e8; --w-lblue: #9fd8ff; --w-purple: #a58ae6;
+    --w-tile: rgba(255, 255, 255, .07); --w-edge: rgba(255, 255, 255, .08);
+    color: var(--w-text);
+  }
+  /* the grid sits above the pets' strip, which takes the bottom 25% */
+  #widgets { position: absolute; z-index: 5; overflow: hidden; }
+  #widgets.wide {
+    --cols: 6; --rows: 3; --gap: 14px; --round: 24px; --pad: 14px 18px;
+    left: 24px; right: 24px; top: 24px; bottom: calc(25% + 26px);
+  }
+  #widgets.narrow {
+    --cols: 2; --rows: 3; --gap: 12px; --round: 22px; --pad: 14px;
+    left: 16px; right: 16px; top: max(60px, calc(env(safe-area-inset-top) + 16px)); bottom: calc(25% + 36px);
+  }
+  .wtrack { display: flex; height: 100%; transition: transform .35s ease; }
+  .wpage {
+    flex: none; width: 100%; height: 100%; display: grid; gap: var(--gap);
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  }
+  .tile {
+    position: relative; overflow: hidden; min-width: 0; min-height: 0;
+    padding: var(--pad); border-radius: var(--round);
+    background: var(--w-tile); border: 1px solid var(--w-edge);
+    display: flex; flex-direction: column;
+  }
+  .tile .lab { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--w-muted); }
+  #widgets.narrow .tile .lab { font-size: 11px; }
+  .tile .ph { margin-top: 6px; font-size: 14px; color: var(--w-muted); white-space: pre; }
+
+  /* the pets' strip: empty until the pets move in */
+  #strip { position: absolute; left: 0; right: 0; bottom: 0; height: 25%; pointer-events: none; }
+
+  /* v1's home panel and top line give way to the grid; the other pages stay */
+  #usage, #top { visibility: hidden; }
 </style>
 </head>
 <body class="pixel">
@@ -390,6 +429,9 @@
     <div id="foot">waiting for the Mac</div>
   </div>
 </div>
+
+<div id="widgets"></div>
+<div id="strip"></div>
 
 <section class="page" id="p-chats"><div class="wrap">
   <h2>Chats</h2>
@@ -555,6 +597,288 @@
 </template>
 
 <script>
+  // ---------- widgets: the registry and the render loop ----------
+  // Every widget registers itself with Terrarium.widget({...}); the contract is
+  // in docs/v2/WIDGETS.md. grid.js decides where each tile sits.
+  const Terrarium = (() => {
+    const registry = [];      // widget definitions, in the order they registered
+    const tiles = {};         // id -> the tile element, built once and kept
+    const failed = {};        // ids whose render threw, so the console hears it once
+    let state = null;         // the last thing the Mac sent (null before the first)
+    let onHome = true;        // the widgets show on the home view only
+    let queued = false;
+    let pageIndex = 0;        // the page showing on a narrow screen
+
+    // widget({ id, name, sizes, on, needs, render(el, data, size) })
+    function widget(def) {
+      const sizes = (def.sizes || []).filter((s) => s === "s" || s === "m" || s === "l");
+      if (!def.id || !def.name || !sizes.length || typeof def.render !== "function") {
+        console.error("widget needs id, name, sizes and render", def && def.id);
+        return;
+      }
+      const w = { id: String(def.id), name: String(def.name), sizes, on: def.on !== false,
+                  needs: def.needs || null, render: def.render };
+      const i = registry.findIndex((x) => x.id === w.id);
+      if (i >= 0) registry[i] = w; else registry.push(w);
+      schedule();
+    }
+
+    // What a widget reads: data[needs] (a dotted path such as "widgets.battery"
+    // works too), or everything when needs is left out.
+    function dataFor(w) {
+      if (!w.needs) return state;
+      let d = state;
+      for (const k of w.needs.split(".")) d = d == null ? d : d[k];
+      return d == null ? null : d;
+    }
+    // A widget whose data is missing is left out of the grid.
+    function available(w) { return !w.needs || dataFor(w) != null; }
+
+    function update(data, home) {
+      state = data;
+      onHome = home !== false;
+      draw();
+    }
+    function schedule() {
+      if (queued) return;
+      queued = true;
+      Promise.resolve().then(() => { queued = false; draw(); });
+    }
+
+    function tileFor(w) {
+      let el = tiles[w.id];
+      if (!el) {
+        el = document.createElement("section");
+        el.className = "tile";
+        el.dataset.id = w.id;
+        tiles[w.id] = el;
+      }
+      return el;
+    }
+
+    function draw() {
+      const root = document.getElementById("widgets");
+      const grid = api.grid;
+      if (!root || !grid) return;
+      root.style.display = onHome ? "" : "none";
+      if (!onHome) return;
+      const kind = grid.kindFor(innerWidth);
+      const shown = registry.filter(available);
+      const items = grid.resolve(grid.load(kind), shown);
+      const g = grid.GRIDS[kind];
+      const out = grid.place(items, g);
+
+      root.className = kind;
+      let track = root.firstChild;
+      if (!track) { track = document.createElement("div"); track.className = "wtrack"; root.appendChild(track); }
+      while (track.children.length < out.pages) {
+        const p = document.createElement("div");
+        p.className = "wpage";
+        track.appendChild(p);
+      }
+      while (track.children.length > out.pages) track.lastChild.remove();
+      pageIndex = Math.max(0, Math.min(pageIndex, out.pages - 1));
+      track.style.transform = pageIndex ? "translateX(-" + pageIndex * 100 + "%)" : "";
+
+      const keep = {};
+      out.placed.forEach((p) => {
+        const w = registry.find((x) => x.id === p.id);
+        const el = tileFor(w);
+        keep[w.id] = true;
+        const [cw, ch] = grid.SIZES[p.size];
+        el.style.gridColumn = p.col + 1 + " / span " + cw;
+        el.style.gridRow = p.row + 1 + " / span " + ch;
+        const page = track.children[p.page];
+        if (el.parentNode !== page) page.appendChild(el);
+        if (el.dataset.size !== p.size) {       // a new size starts from an empty tile
+          el.textContent = "";
+          el.dataset.size = p.size;
+          el.className = "tile " + p.size;
+        }
+        try {
+          w.render(el, dataFor(w), p.size);
+          failed[w.id] = false;
+        } catch (e) {
+          if (!failed[w.id]) console.error("widget " + w.id + " failed", e);
+          failed[w.id] = true;
+        }
+      });
+      Object.keys(tiles).forEach((id) => {
+        if (keep[id]) return;
+        tiles[id].remove();
+        delete tiles[id];
+      });
+    }
+
+    // Another page on a narrow screen (swiping comes in a later task).
+    function go(i) { pageIndex = i; draw(); }
+
+    // A render function that draws a tile with the widget's name and size, for
+    // widgets whose real tile is not written yet.
+    function placeholder(name) {
+      return (el, data, size) => {
+        if (!el.firstChild) {
+          const lab = document.createElement("div");
+          lab.className = "lab";
+          lab.textContent = name;
+          const big = document.createElement("div");
+          big.className = "ph";
+          el.append(lab, big);
+        }
+        const [c, r] = api.grid.SIZES[size];
+        el.lastChild.textContent = size + "  " + c + " x " + r;
+      };
+    }
+
+    addEventListener("resize", schedule);
+    const api = { widget, update, go, placeholder, widgets: () => registry.slice(), grid: null };
+    return api;
+  })();
+  // ---------- the grid: where each widget sits ----------
+  // The pure part (placement, default layouts, saving) touches no page, so Node
+  // can test it: tests/grid.test.js loads this file.
+  (function () {
+    const SIZES = { s: [1, 1], m: [2, 1], l: [2, 2] };   // columns x rows
+    const MAX_PAGES = 12;
+    const GRIDS = {
+      wide: { cols: 6, rows: 3, pages: 1 },              // landscape tablet
+      narrow: { cols: 2, rows: 3, pages: MAX_PAGES },    // phone: pages in order
+    };
+    const WIDE_FROM = 900;                               // px of width
+    const KEY = "terrarium-layout";
+
+    // [id, size, page, column, row], all counted from 0. This is the design.
+    const DEFAULTS = {
+      wide: [
+        ["usage", "l", 0, 0, 0], ["clock", "s", 0, 2, 0], ["weather", "s", 0, 3, 0],
+        ["calendar", "m", 0, 4, 0], ["mac", "m", 0, 2, 1], ["break", "s", 0, 2, 2],
+        ["battery", "s", 0, 3, 2], ["prs", "m", 0, 0, 2], ["agents", "l", 0, 4, 1],
+      ],
+      narrow: [
+        ["clock", "s", 0, 0, 0], ["weather", "s", 0, 1, 0], ["usage", "l", 0, 0, 1],
+        ["agents", "l", 1, 0, 0], ["calendar", "m", 1, 0, 2],
+        ["mac", "m", 2, 0, 0], ["break", "s", 2, 0, 1], ["battery", "s", 2, 1, 1], ["prs", "m", 2, 0, 2],
+      ],
+    };
+
+    function kindFor(width) { return width >= WIDE_FROM ? "wide" : "narrow"; }
+
+    // A layout: the order widgets are placed in, each one's saved cell and
+    // size, and which are hidden (anything not listed there follows its `on`).
+    function defaultLayout(kind) {
+      const l = { order: [], cells: {}, sizes: {}, hidden: {} };
+      DEFAULTS[kind].forEach(([id, size, page, col, row]) => {
+        l.order.push(id);
+        l.sizes[id] = size;
+        l.cells[id] = { page, col, row };
+      });
+      return l;
+    }
+
+    // Widgets in placement order, ready for place(). `widgets` is a list of
+    // { id, sizes, on }. Widgets the layout has not seen yet go last, with no cell.
+    function resolve(layout, widgets) {
+      const known = {};
+      widgets.forEach((w) => { known[w.id] = w; });
+      const ids = [];
+      layout.order.forEach((id) => { if (known[id] && ids.indexOf(id) < 0) ids.push(id); });
+      widgets.forEach((w) => { if (ids.indexOf(w.id) < 0) ids.push(w.id); });
+      return ids.map((id) => {
+        const w = known[id];
+        let size = layout.sizes[id];
+        if (w.sizes.indexOf(size) < 0) size = w.sizes[0];
+        return { id, size, cell: layout.cells[id] || null,
+                 hidden: id in layout.hidden ? !!layout.hidden[id] : w.on === false };
+      });
+    }
+
+    // The placement rule. Items go in order, each at its saved cell if the
+    // whole footprint is on the grid and free, otherwise at the first free spot
+    // reading left to right, top to bottom, page by page. Hidden items take
+    // nothing and nobody moves into their cells. Returns
+    //   placed:   [{ id, size, page, col, row }]
+    //   pages:    how many pages are used (at least 1; empty ones are dropped)
+    //   overflow: ids that found no room (only when the grid has one page)
+    function place(items, grid) {
+      const taken = [];                       // per page: "col,row" -> true
+      const placed = [];
+      const overflow = [];
+      const free = (page, col, row, w, h) => {
+        if (col < 0 || row < 0 || col + w > grid.cols || row + h > grid.rows) return false;
+        const t = taken[page] || {};
+        for (let c = col; c < col + w; c++) for (let r = row; r < row + h; r++) if (t[c + "," + r]) return false;
+        return true;
+      };
+      items.forEach((it) => {
+        if (it.hidden) return;
+        const size = SIZES[it.size] ? it.size : "s";
+        const [w, h] = SIZES[size];
+        let at = null;
+        const s = it.cell;
+        if (s && Number.isInteger(s.page) && Number.isInteger(s.col) && Number.isInteger(s.row) &&
+            s.page >= 0 && s.page < grid.pages && free(s.page, s.col, s.row, w, h)) at = s;
+        for (let page = 0; !at && page < grid.pages; page++) {
+          for (let row = 0; !at && row < grid.rows; row++) {
+            for (let col = 0; !at && col < grid.cols; col++) {
+              if (free(page, col, row, w, h)) at = { page, col, row };
+            }
+          }
+        }
+        if (!at) { overflow.push(it.id); return; }
+        const t = taken[at.page] || (taken[at.page] = {});
+        for (let c = at.col; c < at.col + w; c++) for (let r = at.row; r < at.row + h; r++) t[c + "," + r] = true;
+        placed.push({ id: it.id, size, page: at.page, col: at.col, row: at.row });
+      });
+      // a page nobody sits on is dropped, so the pages that remain stay in order
+      const used = [];
+      placed.forEach((p) => { if (used.indexOf(p.page) < 0) used.push(p.page); });
+      used.sort((a, b) => a - b);
+      placed.forEach((p) => { p.page = used.indexOf(p.page); });
+      return { placed, pages: Math.max(1, used.length), overflow };
+    }
+
+    // What came back from storage, made safe: anything odd is dropped.
+    function sanitize(raw) {
+      if (!raw || typeof raw !== "object" || !Array.isArray(raw.order)) return null;
+      const l = { order: [], cells: {}, sizes: {}, hidden: {} };
+      raw.order.forEach((id) => { if (typeof id === "string" && l.order.indexOf(id) < 0) l.order.push(id); });
+      const obj = (o) => (o && typeof o === "object" ? o : {});
+      Object.keys(obj(raw.cells)).forEach((id) => {
+        const c = raw.cells[id];
+        if (c && Number.isInteger(c.page) && Number.isInteger(c.col) && Number.isInteger(c.row)) {
+          l.cells[id] = { page: c.page, col: c.col, row: c.row };
+        }
+      });
+      Object.keys(obj(raw.sizes)).forEach((id) => { if (SIZES[raw.sizes[id]]) l.sizes[id] = raw.sizes[id]; });
+      Object.keys(obj(raw.hidden)).forEach((id) => { if (typeof raw.hidden[id] === "boolean") l.hidden[id] = raw.hidden[id]; });
+      return l;
+    }
+
+    // Layouts are kept on this device, one per kind of screen.
+    function store() { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { return null; } }
+    function saved(storage) {
+      try { return JSON.parse((storage || store()).getItem(KEY)) || {}; } catch (e) { return {}; }
+    }
+    function load(kind, storage) { return sanitize(saved(storage)[kind]) || defaultLayout(kind); }
+    function save(kind, layout, storage) {
+      const s = storage || store();
+      if (!s) return;
+      const all = saved(s);
+      all[kind] = layout;
+      try { s.setItem(KEY, JSON.stringify(all)); } catch (e) {}
+    }
+    function reset(kind, storage) {
+      const s = storage || store();
+      if (!s) return;
+      const all = saved(s);
+      delete all[kind];
+      try { s.setItem(KEY, JSON.stringify(all)); } catch (e) {}
+    }
+
+    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset };
+    if (typeof module !== "undefined") module.exports = api;
+    if (typeof Terrarium !== "undefined") Terrarium.grid = api;
+  })();
   const key = new URLSearchParams(location.search).get("key") || "";
   // served by the Mac, the manifest needs the key too
   if (key) document.getElementById("manifest").href = "manifest.webmanifest?key=" + encodeURIComponent(key);
@@ -765,6 +1089,7 @@
     if (page === "chats") drawChats();
     if (page === "history") drawHistory();
     if (page === "clock") drawClock();
+    Terrarium.update(data, page === "home");
   }
 
   // What a baby looks like right now, from its chat.
@@ -2475,6 +2800,69 @@
   requestAnimationFrame(drawSky);
   if (key) connectLocal(); else connectWorker();
   setInterval(render, 5000);
+  // placeholder: the real Agents widget replaces this file
+  Terrarium.widget({
+    id: "agents",
+    name: "Agents",
+    sizes: ["l", "m"],
+    render: Terrarium.placeholder("Agents"),
+  });
+  // placeholder: the real Battery widget replaces this file
+  Terrarium.widget({
+    id: "battery",
+    name: "Battery",
+    sizes: ["s"],
+    render: Terrarium.placeholder("Battery"),
+  });
+  // placeholder: the real Break widget replaces this file
+  Terrarium.widget({
+    id: "break",
+    name: "Break",
+    sizes: ["s"],
+    render: Terrarium.placeholder("Break"),
+  });
+  // placeholder: the real Calendar widget replaces this file
+  Terrarium.widget({
+    id: "calendar",
+    name: "Calendar",
+    sizes: ["m", "l"],
+    render: Terrarium.placeholder("Calendar"),
+  });
+  // placeholder: the real Clock widget replaces this file
+  Terrarium.widget({
+    id: "clock",
+    name: "Clock",
+    sizes: ["s"],
+    render: Terrarium.placeholder("Clock"),
+  });
+  // placeholder: the real Mac widget replaces this file
+  Terrarium.widget({
+    id: "mac",
+    name: "Mac",
+    sizes: ["m", "s"],
+    render: Terrarium.placeholder("Mac"),
+  });
+  // placeholder: the real Pull requests widget replaces this file
+  Terrarium.widget({
+    id: "prs",
+    name: "Pull requests",
+    sizes: ["m", "l"],
+    render: Terrarium.placeholder("Pull requests"),
+  });
+  // placeholder: the real Usage widget replaces this file
+  Terrarium.widget({
+    id: "usage",
+    name: "Usage",
+    sizes: ["l", "m"],
+    render: Terrarium.placeholder("Usage"),
+  });
+  // placeholder: the real Weather widget replaces this file
+  Terrarium.widget({
+    id: "weather",
+    name: "Weather",
+    sizes: ["s", "m"],
+    render: Terrarium.placeholder("Weather"),
+  });
 </script>
 </body>
 </html>

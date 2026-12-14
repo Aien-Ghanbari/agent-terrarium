@@ -1,0 +1,39 @@
+  /* ---------- widgets: the grid, the tiles, the strip ---------- */
+  #widgets, #strip {
+    --w-text: #f1ece3; --w-muted: #a39d93; --w-grey: #8a857c;
+    --w-green: #6cc070; --w-amber: #f0b44c; --w-red: #e8736c;
+    --w-blue: #6fb6e8; --w-lblue: #9fd8ff; --w-purple: #a58ae6;
+    --w-tile: rgba(255, 255, 255, .07); --w-edge: rgba(255, 255, 255, .08);
+    color: var(--w-text);
+  }
+  /* the grid sits above the pets' strip, which takes the bottom 25% */
+  #widgets { position: absolute; z-index: 5; overflow: hidden; }
+  #widgets.wide {
+    --cols: 6; --rows: 3; --gap: 14px; --round: 24px; --pad: 14px 18px;
+    left: 24px; right: 24px; top: 24px; bottom: calc(25% + 26px);
+  }
+  #widgets.narrow {
+    --cols: 2; --rows: 3; --gap: 12px; --round: 22px; --pad: 14px;
+    left: 16px; right: 16px; top: max(60px, calc(env(safe-area-inset-top) + 16px)); bottom: calc(25% + 36px);
+  }
+  .wtrack { display: flex; height: 100%; transition: transform .35s ease; }
+  .wpage {
+    flex: none; width: 100%; height: 100%; display: grid; gap: var(--gap);
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  }
+  .tile {
+    position: relative; overflow: hidden; min-width: 0; min-height: 0;
+    padding: var(--pad); border-radius: var(--round);
+    background: var(--w-tile); border: 1px solid var(--w-edge);
+    display: flex; flex-direction: column;
+  }
+  .tile .lab { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--w-muted); }
+  #widgets.narrow .tile .lab { font-size: 11px; }
+  .tile .ph { margin-top: 6px; font-size: 14px; color: var(--w-muted); white-space: pre; }
+
+  /* the pets' strip: empty until the pets move in */
+  #strip { position: absolute; left: 0; right: 0; bottom: 0; height: 25%; pointer-events: none; }
+
+  /* v1's home panel and top line give way to the grid; the other pages stay */
+  #usage, #top { visibility: hidden; }

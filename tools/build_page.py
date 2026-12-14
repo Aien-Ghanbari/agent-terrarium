@@ -3,7 +3,8 @@
 
 web/shell.html holds the page skeleton with two marker lines:
   <!-- build:css -->   replaced by every web/css/*.css, in name order
-  <!-- build:js -->    replaced by every web/js/*.js, in name order
+  <!-- build:js -->    replaced by every web/js/*.js, then every web/js/widgets/*.js,
+                       each in name order (a widget file is picked up by being there)
 
 index.html is the built page and stays committed (the Worker imports it, and
 the Mac serves it). Run this after any change under web/:
@@ -24,17 +25,18 @@ def read(path):
         return f.read()
 
 
-def joined(pattern):
-    return "".join(read(p) for p in sorted(glob.glob(os.path.join(WEB, pattern))))
+def joined(*patterns):
+    return "".join(read(p) for pattern in patterns for p in sorted(glob.glob(os.path.join(WEB, pattern))))
 
 
 def build():
     """The page as a string."""
     page = read(os.path.join(WEB, "shell.html"))
-    for marker, pattern in (("<!-- build:css -->\n", "css/*.css"), ("<!-- build:js -->\n", "js/*.js")):
+    for marker, patterns in (("<!-- build:css -->\n", ("css/*.css",)),
+                             ("<!-- build:js -->\n", ("js/*.js", "js/widgets/*.js"))):
         if page.count(marker) != 1:
             sys.exit("web/shell.html needs exactly one line: " + marker.strip())
-        page = page.replace(marker, joined(pattern))
+        page = page.replace(marker, joined(*patterns))
     return page
 
 
