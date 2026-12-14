@@ -173,6 +173,26 @@ test("junk in storage gives the default layout", () => {
   assert.deepStrictEqual(g.load("narrow", odd), { order: ["a"], cells: {}, sizes: {}, hidden: {} });
 });
 
+test("the current narrow page is saved and restored within the available pages", () => {
+  const mem = { data: {}, getItem(k) { return this.data[k] || null; }, setItem(k, v) { this.data[k] = String(v); } };
+  assert.strictEqual(g.page("narrow", mem, 3), 0);
+  g.savePage("narrow", 2, mem);
+  g.savePage("wide", 0, mem);
+  assert.strictEqual(g.page("narrow", mem, 3), 2);
+  assert.strictEqual(g.page("narrow", mem, 2), 1);
+  assert.strictEqual(g.page("wide", mem, 1), 0);
+  const junk = { getItem: () => "{bad", setItem() {} };
+  assert.strictEqual(g.page("narrow", junk, 3), 0);
+});
+
+test("horizontal gestures change one page, ignore vertical movement and stay in bounds", () => {
+  assert.strictEqual(g.gesturePage(0, -50, 0, 3, 40), 1);
+  assert.strictEqual(g.gesturePage(1, 50, 0, 3, 40), 0);
+  assert.strictEqual(g.gesturePage(1, 30, 0, 3, 40), 1);
+  assert.strictEqual(g.gesturePage(1, 50, 60, 3, 40), 1);
+  assert.strictEqual(g.gesturePage(2, -60, 0, 3, 40), 2);
+});
+
 test("the kind follows the width", () => {
   assert.strictEqual(g.kindFor(1180), "wide");
   assert.strictEqual(g.kindFor(900), "wide");

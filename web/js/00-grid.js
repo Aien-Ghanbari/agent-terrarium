@@ -10,6 +10,7 @@
     };
     const WIDE_FROM = 900;                               // px of width
     const KEY = "terrarium-layout";
+    const PAGE_KEY = "terrarium-page";
 
     // [id, size, page, column, row], all counted from 0. This is the design.
     const DEFAULTS = {
@@ -139,7 +140,31 @@
       try { s.setItem(KEY, JSON.stringify(all)); } catch (e) {}
     }
 
-    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset };
+    function page(kind, storage, count) {
+      let n = 0;
+      try {
+        const all = JSON.parse((storage || store()).getItem(PAGE_KEY)) || {};
+        n = Number.isInteger(all[kind]) ? all[kind] : 0;
+      } catch (e) {}
+      const total = Number.isInteger(count) && count > 0 ? count : 1;
+      return Math.max(0, Math.min(n, total - 1));
+    }
+    function savePage(kind, index, storage) {
+      const s = storage || store();
+      if (!s || !Number.isInteger(index) || index < 0) return;
+      let all = {};
+      try { all = JSON.parse(s.getItem(PAGE_KEY)) || {}; } catch (e) {}
+      all[kind] = index;
+      try { s.setItem(PAGE_KEY, JSON.stringify(all)); } catch (e) {}
+    }
+
+    function gesturePage(index, dx, dy, count, threshold) {
+      const current = Math.max(0, Math.min(index, count - 1));
+      if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy)) return current;
+      return Math.max(0, Math.min(current + (dx < 0 ? 1 : -1), count - 1));
+    }
+
+    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset, page, savePage, gesturePage };
     if (typeof module !== "undefined") module.exports = api;
     if (typeof Terrarium !== "undefined") Terrarium.grid = api;
   })();

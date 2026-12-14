@@ -9,6 +9,10 @@
     let onHome = true;        // the widgets show on the home view only
     let queued = false;
     let pageIndex = 0;        // the page showing on a narrow screen
+    let wantedPageIndex = 0;  // restored page, even before all widget data arrives
+    let pageKind = null;
+    let pointerStart = null;
+    let wheelAt = 0;          // the last wheel event that could turn a page
 
     // widget({ id, name, sizes, on, needs, render(el, data, size) })
     function widget(def) {
@@ -69,6 +73,11 @@
       const g = grid.GRIDS[kind];
       const out = grid.place(items, g);
 
+      if (pageKind !== kind) {
+        pageKind = kind;
+        wantedPageIndex = grid.page(kind, undefined, g.pages);
+      }
+
       root.className = kind;
       let track = root.firstChild;
       if (!track) { track = document.createElement("div"); track.className = "wtrack"; root.appendChild(track); }
@@ -78,8 +87,9 @@
         track.appendChild(p);
       }
       while (track.children.length > out.pages) track.lastChild.remove();
-      pageIndex = Math.max(0, Math.min(pageIndex, out.pages - 1));
+      pageIndex = Math.max(0, Math.min(wantedPageIndex, out.pages - 1));
       track.style.transform = pageIndex ? "translateX(-" + pageIndex * 100 + "%)" : "";
+      drawPageDots(root, kind, out.pages);
 
       const keep = {};
       out.placed.forEach((p) => {
@@ -111,8 +121,79 @@
       });
     }
 
-    // Another page on a narrow screen (swiping comes in a later task).
-    function go(i) { pageIndex = i; draw(); }
+    function drawPageDots(root, kind, count) {
+      let dots = document.getElementById("widget-dots");
+      if (!dots) {
+        dots = document.createElement("nav");
+        dots.id = "widget-dots";
+        dots.setAttribute("aria-label", "Widget pages");
+        root.parentNode.appendChild(dots);
+      }
+      dots.hidden = kind !== "narrow" || count < 2;
+      while (dots.children.length < count) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "widget-dot";
+        button.setAttribute("aria-label", "Page");
+        button.addEventListener("click", () => go(Number(button.dataset.page)));
+        dots.appendChild(button);
+      }
+      while (dots.children.length > count) dots.lastChild.remove();
+      Array.from(dots.children).forEach((button, i) => {
+        button.dataset.page = i;
+        button.setAttribute("aria-label", "Page " + (i + 1) + " of " + count);
+        button.setAttribute("aria-current", i === pageIndex ? "page" : "false");
+      });
+    }
+
+    // Future V14 tile drag handling can persist a drop here.
+    function tileDragHook(id, page) { /* V14: update the tile's saved page */ }
+
+    function go(i) {
+      const root = document.getElementById("widgets");
+      if (!root || root.classList.contains("wide")) return;
+      const count = root.querySelectorAll(".wpage").length;
+      pageIndex = Math.max(0, Math.min(Math.round(i), count - 1));
+      wantedPageIndex = pageIndex;
+      if (api.grid) api.grid.savePage("narrow", pageIndex);
+      draw();
+    }
+
+    function setupPageNavigation() {
+      const root = document.getElementById("widgets");
+      if (!root) return;
+      root.addEventListener("pointerdown", (event) => {
+        if (event.button !== undefined && event.button !== 0) return;
+        pointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId,
+                         tile: event.target.closest(".tile") };
+      });
+      root.addEventListener("pointerup", (event) => {
+        if (!pointerStart || (pointerStart.id !== undefined && pointerStart.id !== event.pointerId)) return;
+        const start = pointerStart;
+        pointerStart = null;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        const count = root.querySelectorAll(".wpage").length;
+        const next = api.grid.gesturePage(pageIndex, dx, dy, count, 40);
+        if (next === pageIndex) return;
+        if (start.tile) tileDragHook(start.tile.dataset.id, next);
+        go(next);
+      });
+      root.addEventListener("pointercancel", () => { pointerStart = null; });
+      root.addEventListener("wheel", (event) => {
+        if (root.classList.contains("wide")) return;
+        const count = root.querySelectorAll(".wpage").length;
+        const next = api.grid.gesturePage(pageIndex, event.deltaX, event.deltaY, count, 25);
+        if (next === pageIndex) return;
+        event.preventDefault();
+        // one trackpad swipe sends many wheel events: turn one page per swipe
+        const now = Date.now();
+        if (now - wheelAt < 600) { wheelAt = now; return; }
+        wheelAt = now;
+        go(next);
+      }, { passive: false });
+    }
+    setupPageNavigation();
 
     // A render function that draws a tile with the widget's name and size, for
     // widgets whose real tile is not written yet.
