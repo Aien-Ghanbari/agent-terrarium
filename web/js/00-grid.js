@@ -102,6 +102,110 @@
       return { placed, pages: Math.max(1, used.length), overflow };
     }
 
+    function copyLayout(layout) {
+      const clean = sanitize(layout);
+      return clean || { order: [], cells: {}, sizes: {}, hidden: {} };
+    }
+
+    function settle(layout, widgets, grid) {
+      const out = place(resolve(layout, widgets).filter((it) => !it.hidden), grid);
+      out.placed.forEach((p) => { layout.cells[p.id] = { page: p.page, col: p.col, row: p.row }; });
+      return out;
+    }
+
+    function move(layout, id, cell, widgets, grid) {
+      const l = copyLayout(layout);
+      const widget = widgets.find((w) => w.id === id);
+      if (!widget || !cell || ![cell.page, cell.col, cell.row].every(Number.isInteger)) return l;
+      const origin = l.cells[id];
+      if (!l.order.includes(id)) l.order.push(id);
+      l.hidden[id] = false;
+      const size = l.sizes[id] && widget.sizes.includes(l.sizes[id]) ? l.sizes[id] : widget.sizes[0];
+      l.sizes[id] = size;
+      settle(l, widgets, grid);
+      const others = place(resolve(l, widgets).filter((it) => it.id !== id && !it.hidden), grid).placed;
+      const [width, height] = SIZES[size];
+      const occupied = {};
+      others.forEach((p) => {
+        const [w, h] = SIZES[p.size];
+        for (let x = p.col; x < p.col + w; x++) for (let y = p.row; y < p.row + h; y++) occupied[p.page + ":" + x + ":" + y] = true;
+      });
+      const target = {
+        page: Math.max(0, Math.min(grid.pages - 1, cell.page)),
+        col: Math.max(0, Math.min(grid.cols - width, cell.col)),
+        row: Math.max(0, Math.min(grid.rows - height, cell.row)),
+      };
+      let best = null, bestScore = Infinity;
+      for (let page = 0; page < grid.pages; page++) {
+        for (let row = 0; row <= grid.rows - height; row++) {
+          for (let col = 0; col <= grid.cols - width; col++) {
+            let free = true;
+            for (let x = col; free && x < col + width; x++) {
+              for (let y = row; y < row + height; y++) {
+                if (occupied[page + ":" + x + ":" + y]) { free = false; break; }
+              }
+            }
+            if (!free) continue;
+            const stayingPut = origin && origin.page === page && origin.col === col && origin.row === row &&
+              (target.page !== origin.page || target.col !== origin.col || target.row !== origin.row);
+            const score = Math.pow(page - target.page, 2) * 10000 +
+              Math.pow(col - target.col, 2) + Math.pow(row - target.row, 2) + (stayingPut ? .01 : 0);
+            if (score < bestScore) { best = { page, col, row }; bestScore = score; }
+          }
+        }
+      }
+      if (best) l.cells[id] = best;
+      settle(l, widgets, grid);
+      return l;
+    }
+
+    function resize(layout, id, size, widgets, grid) {
+      const l = copyLayout(layout);
+      const widget = widgets.find((w) => w.id === id);
+      if (!widget || !widget.sizes.includes(size)) return l;
+      const oldSize = l.sizes[id];
+      l.sizes[id] = size;
+      const out = settle(l, widgets, grid);
+      if (!out.placed.some((p) => p.id === id)) {
+        if (oldSize) l.sizes[id] = oldSize;
+        else delete l.sizes[id];
+        settle(l, widgets, grid);
+      }
+      return l;
+    }
+
+    function hide(layout, id, hidden, widgets, grid) {
+      const l = copyLayout(layout);
+      if (!widgets.some((w) => w.id === id)) return l;
+      if (!l.order.includes(id)) l.order.push(id);
+      settle(l, widgets, grid);
+      l.hidden[id] = !!hidden;
+      return l;
+    }
+
+    function add(layout, id, widgets, grid) {
+      const l = copyLayout(layout);
+      if (!widgets.some((w) => w.id === id)) return l;
+      if (!l.order.includes(id)) l.order.push(id);
+      l.hidden[id] = false;
+      settle(l, widgets, grid);
+      return l;
+    }
+
+    function reorder(layout, id, delta, widgets, grid) {
+      const l = copyLayout(layout);
+      const at = l.order.indexOf(id);
+      const to = at + Math.sign(delta);
+      if (at < 0 || to < 0 || to >= l.order.length) return l;
+      l.order.splice(at, 1);
+      l.order.splice(to, 0, id);
+      if (widgets && grid) {
+        delete l.cells[id];
+        settle(l, widgets, grid);
+      }
+      return l;
+    }
+
     // What came back from storage, made safe: anything odd is dropped.
     function sanitize(raw) {
       if (!raw || typeof raw !== "object" || !Array.isArray(raw.order)) return null;
@@ -164,7 +268,8 @@
       return Math.max(0, Math.min(current + (dx < 0 ? 1 : -1), count - 1));
     }
 
-    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset, page, savePage, gesturePage };
+    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset, page, savePage, gesturePage,
+                  move, resize, hide, add, reorder };
     if (typeof module !== "undefined") module.exports = api;
     if (typeof Terrarium !== "undefined") Terrarium.grid = api;
   })();

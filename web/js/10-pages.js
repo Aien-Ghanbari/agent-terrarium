@@ -1,5 +1,5 @@
   // ---------- pages ----------
-  const PAGES = ["home", "chats", "history", "looks"];
+  const PAGES = ["home", "chats", "history", "settings"];
   let page = "home";
   let lastTouch = Date.now();
   let dotsTimer = null;
@@ -22,7 +22,7 @@
     underTimer = setTimeout(() => {
       document.querySelectorAll(".page.under").forEach((s) => s.classList.remove("under"));
     }, 400);
-    if (p === "looks") drawLooks();
+    if (p === "settings" && window.SettingsPage) window.SettingsPage.refresh();
     render();
     if (p !== "home") {
       const sec = document.getElementById("p-" + p);

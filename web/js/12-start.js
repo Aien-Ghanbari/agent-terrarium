@@ -19,7 +19,10 @@
       [c.c, c.title, c.project, c.mood, c.tool, c.since, c.last, c.agents])]);
     if (window.careDataSignature !== undefined && window.careDataSignature !== careSignature) window.careLastEvent = lastHeard;
     window.careDataSignature = careSignature;
-    if (setCustom(data.character)) { applyKind(); if (page === "looks") drawLooks(); }
+    let hasLocalCharacter = false;
+    try { hasLocalCharacter = !!localStorage.getItem("terrarium-character"); } catch (e) {}
+    if (data.character && !hasLocalCharacter && setCustom(data.character)) applyKind();
+    if (window.SettingsPage) window.SettingsPage.update(data);
     render();
   }
 

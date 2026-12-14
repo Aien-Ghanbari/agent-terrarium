@@ -193,6 +193,49 @@ test("horizontal gestures change one page, ignore vertical movement and stay in 
   assert.strictEqual(g.gesturePage(2, -60, 0, 3, 40), 2);
 });
 
+test("edit operations move to a free cell and preserve the layout in storage", () => {
+  const widgets = [{ id: "a", sizes: ["s", "m"], on: true }, { id: "b", sizes: ["s"], on: true }];
+  const layout = { order: ["a", "b"], cells: { a: { page: 0, col: 0, row: 0 }, b: { page: 0, col: 1, row: 0 } },
+                   sizes: { a: "s", b: "s" }, hidden: {} };
+  const moved = g.move(layout, "a", { page: 0, col: 1, row: 0 }, widgets, WIDE);
+  assert.deepStrictEqual(moved.cells.a, { page: 0, col: 2, row: 0 });
+  const mem = { data: {}, getItem(k) { return this.data[k] || null; }, setItem(k, v) { this.data[k] = String(v); } };
+  g.save("wide", moved, mem);
+  assert.deepStrictEqual(g.load("wide", mem), moved);
+});
+
+test("resize accepts only allowed sizes and finds room for the new footprint", () => {
+  const widgets = [{ id: "a", sizes: ["s", "m", "l"], on: true }, { id: "b", sizes: ["s"], on: true }];
+  const layout = { order: ["a", "b"], cells: { a: { page: 0, col: 0, row: 0 }, b: { page: 0, col: 1, row: 0 } },
+                   sizes: { a: "s", b: "s" }, hidden: {} };
+  const resized = g.resize(layout, "a", "l", widgets, WIDE);
+  assert.equal(resized.sizes.a, "l");
+  assert.deepStrictEqual(resized.cells.a, { page: 0, col: 0, row: 0 });
+  assert.notDeepStrictEqual(g.resize(layout, "b", "l", widgets, WIDE).sizes.b, "l");
+});
+
+test("hide and add keep widgets in order and allow V12 widgets back", () => {
+  const widgets = [{ id: "clock", sizes: ["s"], on: true }, { id: "focus", sizes: ["s"], on: false }];
+  const layout = g.defaultLayout("narrow");
+  const hidden = g.hide(layout, "clock", true, widgets, NARROW);
+  assert.equal(hidden.hidden.clock, true);
+  const added = g.add(hidden, "focus", widgets, NARROW);
+  assert.equal(added.hidden.focus, false);
+  assert.ok(added.order.includes("focus"));
+});
+
+test("reset returns each screen kind to its default and page changes move a tile", () => {
+  const widgets = [{ id: "a", sizes: ["s"], on: true }, { id: "b", sizes: ["s"], on: true }];
+  const layout = { order: ["a", "b"], cells: { a: { page: 0, col: 0, row: 0 }, b: { page: 0, col: 1, row: 0 } },
+                   sizes: { a: "s", b: "s" }, hidden: {} };
+  const next = g.move(layout, "a", { page: 1, col: 1, row: 2 }, widgets, NARROW);
+  assert.deepStrictEqual(next.cells.a, { page: 1, col: 1, row: 2 });
+  const mem = { data: {}, getItem(k) { return this.data[k] || null; }, setItem(k, v) { this.data[k] = String(v); } };
+  g.save("narrow", next, mem);
+  g.reset("narrow", mem);
+  assert.deepStrictEqual(g.load("narrow", mem), g.defaultLayout("narrow"));
+});
+
 test("the kind follows the width", () => {
   assert.strictEqual(g.kindFor(1180), "wide");
   assert.strictEqual(g.kindFor(900), "wide");

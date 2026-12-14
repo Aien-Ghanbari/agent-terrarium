@@ -37,7 +37,7 @@
       const act = (typeof data !== "undefined" && data && !lostMac()) ? data.active : null;
       const s = BreakMath.state({
         knock: settings.knock, now: Date.now(), start: act ? act.start * 1000 : 0,
-        last: act ? act.last * 1000 : 0, lastAck, after: BREAK_AFTER, knocking: !!knocking,
+        last: act ? act.last * 1000 : 0, lastAck, after: breakAfter(), knocking: !!knocking,
       });
       bk.root.dataset.mode = s.mode;
       bk.bar.setAttribute("stroke-dasharray", (s.mode === "count" ? Math.max(0.5, s.progress * 100) : s.mode === "knock" ? 100 : 0) + " 100");
