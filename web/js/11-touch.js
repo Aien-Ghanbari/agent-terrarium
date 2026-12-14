@@ -65,13 +65,12 @@
     if (Date.now() - t.t > 900) return;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
       // left and right move between pages (over the phone's widgets they turn widget pages)
-      if (page === "clock" || t.widgets) return;
+      if (t.widgets) return;
       const i = PAGES.indexOf(page);
       const j = Math.max(0, Math.min(PAGES.length - 1, i + (dx < 0 ? 1 : -1)));
       showPage(PAGES[j]);
-    } else if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx) * 1.3) {
-      if (dy < 0) showPage("clock");
-      else if (page !== "home") showPage("home");
+    } else if (dy > 50 && dy > Math.abs(dx) * 1.3 && page !== "home") {
+      showPage("home");
     }
   }
   document.addEventListener("pointerup", (e) => endTouch(e, false));

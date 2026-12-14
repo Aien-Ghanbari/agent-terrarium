@@ -21,9 +21,6 @@
 
     updateBabies(lost ? [] : (data && data.chats) || null);
 
-    if (page === "chats") drawChats();
-    if (page === "history") drawHistory();
-    if (page === "clock") drawClock();
     Terrarium.update(data, page === "home");
   }
 

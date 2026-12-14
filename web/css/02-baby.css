@@ -1,5 +1,5 @@
   /* ---------- a baby ---------- */
-  /* --pet is the size on the strip; the clock page's pusher sets its own */
+  /* --pet is the size on the strip */
   .pet { position: relative; width: var(--pet, 64px); cursor: pointer; }
   .pet svg { width: 100%; display: block; overflow: visible; shape-rendering: crispEdges; }
   .body { fill: var(--c); }

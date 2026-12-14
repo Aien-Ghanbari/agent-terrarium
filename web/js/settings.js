@@ -137,7 +137,7 @@
       }
 
       root.appendChild(node("h1", "settings-title", "Settings"));
-      root.appendChild(node("p", "setting-intro", "Swipe left and right for pages, up for the clock."));
+      root.appendChild(node("p", "setting-intro", "Swipe right or down to go back."));
 
       const widgets = panel("Widgets", "Choose what is shown, set sizes and order, or edit the layout directly.");
       const widgetList = node("div", "setting-widget-list");

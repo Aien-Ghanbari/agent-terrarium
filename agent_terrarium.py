@@ -247,14 +247,6 @@ def free_color(sessions, now):
     return c
 
 
-def count_today(state, i):
-    day = time.strftime("%Y-%m-%d")
-    days = state.setdefault("days", {})
-    days.setdefault(day, [0, 0, 0])[i] += 1
-    for old in sorted(days)[:-14]:
-        del days[old]
-
-
 def claude_pid():
     """The Claude Code process that ran this hook: walk up from our parent
     until a process named claude (a shell may sit in between)."""
@@ -372,13 +364,10 @@ def cmd_hook(what):
             # helpers sent to the background keep running after the turn ends,
             # so they stay until their own SubagentStop
             state["last_event"] = {"name": what, "t": now}
-            if what == "done":
-                count_today(state, 2)
         elif what == "working":
             if s.get("state") != "working" or not s.get("since"):
                 s["since"] = now
             s["state"] = "working"
-            count_today(state, 0)
         elif what == "tool":
             # A tool ran, so any question was answered and Claude is working.
             s["state"] = "working"
@@ -392,7 +381,6 @@ def cmd_hook(what):
                 s["tool"] = kind
                 s["tool_since"] = now
             s["tool_t"] = now
-            count_today(state, 1)
         elif what == "agent_start":
             # A helper that is sent a follow-up starts again with the same id,
             # and its old finished note is still in the chat log. Remember how
@@ -567,18 +555,6 @@ def clean_character(c):
     return out
 
 
-def streak(days):
-    """Days in a row with at least one prompt, up to today (or yesterday)."""
-    n = 0
-    t = time.time()
-    if not (days.get(time.strftime("%Y-%m-%d", time.localtime(t))) or [0])[0]:
-        t -= 86400
-    while (days.get(time.strftime("%Y-%m-%d", time.localtime(t))) or [0])[0]:
-        n += 1
-        t -= 86400
-    return n
-
-
 # chat log path -> (bytes already read, latest title)
 chat_titles = {}
 
@@ -681,11 +657,6 @@ def view():
         if w and w.get("resets") and w["resets"] < now:
             usage[name] = {"pct": 0, "resets": None}
 
-    days = state.get("days") or {}
-    week = []
-    for i in range(6, -1, -1):
-        day = time.strftime("%Y-%m-%d", time.localtime(now - i * 86400))
-        week.append([day[5:]] + (days.get(day) or [0, 0, 0]))
     cfg = read_config()
 
     weather = state.get("weather")
@@ -733,7 +704,6 @@ def view():
     return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac, "battery": battery,
             "air": air, "nowplaying": nowplaying, "disk": disk,
             "chats": chats, "agents": {"recent": recent_chats(state, now, lost), "counts": counts},
-            "week": week, "streak": streak(days),
             "history": state.get("history", []), "weather": weather, "calendar": calendar,
             "widgets": own_widgets,
             "active": state.get("active"), "birthday": cfg.get("birthday"),
