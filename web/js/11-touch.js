@@ -10,7 +10,7 @@
     if (e.target.closest("button")) return;
     const b = page === "home" ? babyAt(e.target) : null;
     touch = { x: e.clientX, y: e.clientY, t: Date.now(), baby: b, moved: false, drag: false, pet: false, timer: null };
-    if (b && !b.el.classList.contains("close")) {
+    if (b && !b.el.classList.contains("knocking")) {
       touch.timer = setTimeout(() => startPet(b), 550);
     }
   });
@@ -21,7 +21,7 @@
       touch.moved = true;
       clearTimeout(touch.timer);
       const b = touch.baby;
-      if (b && !touch.pet && !b.el.classList.contains("close")) {
+      if (b && !touch.pet && !b.el.classList.contains("knocking")) {
         // pick him up
         touch.drag = true;
         b.held = true;
@@ -35,7 +35,8 @@
     }
     if (touch.drag) {
       const b = touch.baby;
-      b.pos = { x: e.clientX - touch.ox, y: e.clientY - touch.oy };
+      // carried about, but never out of the strip
+      b.pos = b.inside({ x: e.clientX - touch.ox, y: e.clientY - touch.oy });
       b.set(b.pos.x, b.pos.y, 1, 0);
     }
   });
@@ -48,6 +49,9 @@
       const b = t.baby;
       b.held = false;
       b.el.classList.remove("held");
+      // let go: he drops to the ground
+      b.pos = { x: b.pos.x, y: b.standY() };
+      b.set(b.pos.x, b.pos.y, 1, 200, "ease-in");
       b.el.classList.add("plop");
       setTimeout(() => b.el.classList.remove("plop"), 500);
       b.poke();
@@ -77,7 +81,7 @@
   function tapAt(b) {
     if (knocking) { breakAcked = true; return; }      // a tap says "I'm taking a break"
     if (!b) return;
-    if (b.el.classList.contains("close")) return;
+    if (b.el.classList.contains("knocking")) return;
     if (pendingTap && pendingTap.b === b && Date.now() - pendingTap.t < 320) {
       clearTimeout(pendingTap.timer);
       pendingTap = null;

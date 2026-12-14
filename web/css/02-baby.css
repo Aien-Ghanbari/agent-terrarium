@@ -1,6 +1,6 @@
   /* ---------- a baby ---------- */
-  .pet { position: relative; width: calc(var(--k, 1) * min(28vw, 42vh)); cursor: pointer; }
-  @media (orientation: portrait) { .pet { width: calc(var(--k, 1) * min(52vw, 24vh)); } .caption { max-width: 84vw; } }
+  /* --pet is the size on the strip; the clock page's pusher sets its own */
+  .pet { position: relative; width: var(--pet, 64px); cursor: pointer; }
   .pet svg { width: 100%; display: block; overflow: visible; shape-rendering: crispEdges; }
   .body { fill: var(--c); }
   .eye { fill: #000; }
@@ -12,18 +12,20 @@
   .bubble, .heart {
     position: absolute; left: 50%; top: -16%;
     transform: translateX(-50%);
-    font-weight: 700; font-size: calc(var(--k, 1) * min(5vw, 7vh)); color: var(--c);
+    font-weight: 700; font-size: calc(var(--pet, 64px) * .3); color: var(--c);
     white-space: nowrap; opacity: 0; transition: opacity .4s; pointer-events: none;
   }
+  /* the name tag: a pill in the pet's colour, under it */
   .caption {
     /* out of the walker's own box, so the walker is only as wide as the pet */
     position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
-    width: max-content; max-width: 42vw; overflow: hidden; text-overflow: ellipsis;
-    text-align: center; margin-top: 1.4vh;
-    font-size: min(3vw, 4.4vh, 22px); color: var(--dim); letter-spacing: .04em;
+    width: max-content; max-width: var(--tag-max, 120px); overflow: hidden; text-overflow: ellipsis;
+    text-align: center; margin-top: 4px; padding: 3px 9px; border-radius: 10px;
+    font-size: 12px; font-weight: 600; line-height: 16px;
+    background: color-mix(in srgb, var(--c) 16%, transparent);
+    color: color-mix(in srgb, var(--c) 62%, #fff);
     white-space: nowrap; transition: opacity .8s;
   }
-  .caption b { color: var(--c); font-weight: 600; }
   .zzz { opacity: 0; fill: var(--dim); font-size: 2.2px; font-weight: 700; }
   .zzz text { animation: float 4s linear infinite; }
   .zzz text:nth-child(2) { animation-delay: 2s; }
@@ -59,11 +61,10 @@
   /* little helpers for subagents, in their parent's colour */
   .minis { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity .6s; }
   /* each helper walks on its own, at its own pace, to spots around its parent */
-  .mini { position: absolute; left: 0; top: 0; transition: opacity .6s; }
+  .mini { position: absolute; left: 0; top: 0; width: var(--mini, 26px); transition: opacity .6s; }
   .mini.faceL svg { transform: scaleX(-1); }
   .mini svg { width: 100%; display: block; shape-rendering: crispEdges; }
   .mini .m { animation: hop 1.4s ease-in-out infinite; }
   .mini .legA { animation: step .3s steps(1) infinite; }
   .mini .legB { animation: step .3s steps(1) infinite .15s; }
-  .walker.close + .minis, .walker.near + .minis { opacity: 0; }
 

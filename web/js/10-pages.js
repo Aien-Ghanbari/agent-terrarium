@@ -46,14 +46,15 @@
   }
   async function pushClock() {
     if (page !== "clock" || !babies[0]) return;
-    if (closeBusy) { clockTimer = setTimeout(pushClock, 3000); return; }
+    if (knockBusy) { clockTimer = setTimeout(pushClock, 3000); return; }
     const section = document.getElementById("p-clock");
     const wrap = section.querySelector(".wrap");
     const g = geo();
     // a copy of the main baby, walking in from the left
     const b = document.createElement("div");
     b.className = "walker pusher walking faceR";
-    b.style.setProperty("--k", .6);  // small next to the big clock
+    // small next to the big clock
+    b.style.setProperty("--pet", (g.portrait ? Math.min(g.W * .52, g.H * .24) : Math.min(g.W * .28, g.H * .42)) * .6 + "px");
     const pet = babies[0].pet.cloneNode(true);
     pet.querySelectorAll(".bubble, .heart, .minis, .caption").forEach((x) => x.remove());
     b.appendChild(pet);
@@ -93,37 +94,23 @@
     if (pushing !== me) return;
     const back = clockBack === "clock" ? "home" : clockBack;
     if (back !== "home") { showPage(back); return; }
-    comeHome(endX, y);
+    comeHome();
   }
-  // The copy hands over to the real baby, standing on the same spot. He walks
-  // back to his place, the others walk in from the edges, and the text fades in.
-  function comeHome(x, y) {
-    const g = geo();
-    panel.style.transition = "none";   // hidden at once, it fades in later
-    panel.style.opacity = 0;
+  // The copy hands over to the real baby, who walks into the strip from its
+  // right end (the others from either end) to his place.
+  function comeHome() {
+    const g = stripGeo();
     babies.forEach((b, i) => {
-      if (i === 0) {
-        b.pos = { x: x, y: y };
-        b.set(x, y, .6, 0);
-      } else {
-        const w = b.size().w;
-        b.pos = { x: Math.random() < .5 ? -w : g.W, y: b.pos.y };
-        b.set(b.pos.x, b.pos.y, 1, 0);
-      }
+      const w = b.size().w + 2 * b.extra();
+      b.pos = { x: i === 0 || Math.random() < .5 ? g.W + 20 : -w - 20, y: b.standY() };
+      b.set(b.pos.x, b.pos.y, 1, 0);
+      b.el.classList.add("away");
       b.comeBack = true;
       b.returning = true;
+      b.poke();
     });
-    showPage("home");      // the clock page vanishes, the stage looks the same
+    showPage("home");      // the clock page vanishes, the strip looks the same
     stopPush();
-    // the text comes back once everyone is home (or after 8 seconds anyway)
-    const started = Date.now();
-    const wait = setInterval(() => {
-      const walking = babies.some((b) => b.returning);
-      if (walking && page === "home" && Date.now() - started < 8000) return;
-      clearInterval(wait);
-      panel.style.transition = "opacity 1.5s";
-      panel.style.opacity = "";
-    }, 200);
   }
 
   // a page's text drifts too, inside the safe area
@@ -278,22 +265,6 @@
       render();
     });
   });
-
-  function drawTop() {
-    const el = document.getElementById("top");
-    if (settings.top !== "on") { el.textContent = ""; return; }
-    const parts = [new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })];
-    const wx = weatherNow();
-    if (wx) parts.push((wx.place ? wx.place + " " : "") + wx.temp + "° " + WEATHER[wx.kind]);
-    el.textContent = parts.join(" · ");
-  }
-  setInterval(drawTop, 10000);
-  // it drifts a little against burn-in, like the rest of the text
-  setInterval(() => {
-    const el = document.getElementById("top");
-    el.style.transition = "transform " + DRIFT_MS + "ms ease-in-out, opacity 1s";
-    el.style.transform = "translate(calc(-50% + " + Math.round((Math.random() - .5) * 60) + "px), " + Math.round(Math.random() * 12) + "px)";
-  }, DRIFT_EVERY);
 
   function drawClock() {
     const d = new Date();

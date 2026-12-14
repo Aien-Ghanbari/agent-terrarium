@@ -26,45 +26,6 @@
 
     updateBabies(lost ? [] : (data && data.chats) || null);
 
-    drawMeter("m5", five, 5 * 3600, true);
-    drawMeter("mw", usage.seven_day, 7 * 86400, false, data && data.workdays);
-
-    const today = [];
-    if (data && data.week) today.push("today " + data.week[6][1] + " prompts");
-    if (data && data.streak > 1) today.push(data.streak + "-day streak");
-    const todayEl = document.getElementById("today");
-    todayEl.textContent = today.join(" · ");
-    // swap: how much sits on disk, and amber while the Mac is moving memory there
-    const m = !lost && data && data.mac;
-    if (m && m.swap != null && gaugeOn("swap")) {
-      const sw = document.createElement("span");
-      sw.className = m.swapping ? "swapping" : "";
-      sw.textContent = "swap " + m.swap + " GB";
-      todayEl.append(today.length ? " · " : "", sw);
-    }
-    drawTop();
-
-    // the Mac's own load and heat
-    drawMac(!lost && data && data.mac);
-
-    const foot = document.getElementById("foot");
-    foot.textContent = "";
-    if (lost) {
-      foot.textContent = lastHeard ? "the Mac is asleep or offline" : "waiting for the Mac";
-      foot.className = "old";
-    } else if (usage.t) {
-      foot.textContent = "usage as of " + hhmm(usage.t * 1000);
-      foot.className = now / 1000 - usage.t > 3600 ? "old" : "";
-    } else {
-      foot.textContent = "no usage yet · send Claude a message";
-      foot.className = "";
-    }
-    if (!soundOn && settings.sound === "on") {
-      const t = document.createElement("span");
-      t.className = "tap";
-      t.textContent = " · tap for sound";
-      foot.appendChild(t);
-    }
     if (page === "chats") drawChats();
     if (page === "history") drawHistory();
     if (page === "clock") drawClock();
@@ -108,18 +69,14 @@
     return cls.join(" ");
   }
 
-  function captionFor(b, chat, many) {
-    const mood = b.mood;
-    let text = captions[mood] || mood;
-    if (chat && chat.since && (mood === "working" || mood === "needs")) {
-      text += " " + fmtMinutes(Date.now() / 1000 - chat.since);
-    }
-    const project = chat && chat.project;
-    if (chat && chat.title) return { project: shortName(chat.title), text };
-    return { project: project && (many || mood === "needs") ? project : "", text };
+  // The words on a baby's name tag: the chat's name, else its project, else how it is.
+  function tagFor(b, chat) {
+    if (chat && chat.title) return shortName(chat.title);
+    if (chat && chat.project) return chat.project;
+    return captions[b.mood] || b.mood;
   }
 
-  // ---------- the Mac's load and heat ----------
+  // ---------- the Mac's load and heat (the gauges the Mac widget will draw) ----------
   function addSvg(parent, tag, attrs) {
     return parent.appendChild(svgEl(tag, attrs));
   }
@@ -176,27 +133,6 @@
   }
 
   function gaugeOn(g) { return settings.gauges.split(" ").includes(g); }
-  let macDials = null;
-  function drawMac(m) {
-    const mac = document.getElementById("mac");
-    if (!m) {
-      mac.textContent = "";
-      macDials = null;
-      return;
-    }
-    if (!macDials) {
-      macDials = { cpu: makeGauge("CPU"), gpu: makeGauge("GPU"), mem: makeGauge("memory"), heat: makeHeat() };
-      mac.append(macDials.cpu, macDials.gpu, macDials.mem, macDials.heat);
-    }
-    // a gauge shows when it is switched on in Looks and the Mac sent it
-    const shown = (g, v) => { macDials[g].style.display = gaugeOn(g) && v != null ? "" : "none"; return gaugeOn(g) && v != null; };
-    if (shown("cpu", m.cpu)) macDials.cpu.show(m.cpu);
-    if (shown("gpu", m.gpu)) macDials.gpu.show(m.gpu);
-    // memory is often 80-90% full and fine; the colour says when it is not
-    if (shown("mem", m.mem)) macDials.mem.show(m.mem, ["var(--green)", "var(--amber)", "var(--red)"][m.squeeze || 0]);
-    if (shown("heat", m.heat)) macDials.heat.show(m.heat);
-    mac.style.display = settings.gauges.trim() ? "" : "none";
-  }
 
   // the chat's name, cut to its first few words when it is long
   function shortName(title) {

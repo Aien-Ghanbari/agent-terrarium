@@ -4,18 +4,19 @@
   let stars = [], drops = [], clouds = [], confetti = [], flash = 0, nextFlash = 0, shooting = null;
   function sizeSky() {
     const r = Math.min(devicePixelRatio || 1, 2);
-    sky.width = innerWidth * r;
-    sky.height = innerHeight * r;
+    const W = strip.clientWidth, H = strip.clientHeight;
+    sky.width = W * r;
+    sky.height = H * r;
     ctx.setTransform(r, 0, 0, r, 0, 0);
     stars = [];
-    for (let i = 0; i < 80; i++) stars.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+    for (let i = 0, n = Math.round(W * H / 6000); i < n; i++) stars.push({ x: Math.random() * W, y: Math.random() * H,
       r: Math.random() * 1.1 + .3, p: Math.random() * 6.28 });
   }
   function cheer() {
     cheerSound();
     babies.forEach((b) => { b.el.classList.add("r-jump"); setTimeout(() => b.el.classList.remove("r-jump"), 1300); });
     const colors = [kind().color, "#6fbf73", "#7fb6e8", "#f2c14e", "#c98fd9"];
-    for (let i = 0; i < 90; i++) confetti.push({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+    for (let i = 0; i < 90; i++) confetti.push({ x: Math.random() * strip.clientWidth, y: -20 - Math.random() * strip.clientHeight * .5,
       vx: (Math.random() - .5) * 40, vy: 80 + Math.random() * 120, a: Math.random() * 6, c: colors[i % colors.length] });
   }
   // A small pixel moon in tonight's real phase. It crosses the top of the
@@ -29,12 +30,10 @@
     const d = new Date();
     const hours = (d.getHours() + 1) % 24 + d.getMinutes() / 60;   // 23:00 is 0
     const along = Math.min(1, hours / 8);
-    const R = Math.max(7, Math.min(W, H) * .03);
-    // it stays over the babies' half, away from the usage text, and glides
-    // over when the halves swap
-    const z = half(geo(), side);
-    const tx = z.x1 - R * 2 - (z.x1 - z.x0 - R * 4) * along;
-    const ty = z.y0 + R * 1.5 + R * Math.sin(Math.PI * along);
+    const R = Math.max(7, H * .06);
+    // it crosses the top of the strip
+    const tx = W - R * 2 - (W - R * 4) * along;
+    const ty = R * 1.5 + R * Math.sin(Math.PI * along);
     if (!moonAt) moonAt = { x: tx, y: ty };
     moonAt.x += (tx - moonAt.x) * .02;
     moonAt.y += (ty - moonAt.y) * .02;
@@ -66,7 +65,7 @@
     if (t - lastFrame < 40) return;      // about 25 frames a second is plenty
     const dt = Math.min(.1, (t - lastFrame) / 1000);
     lastFrame = t;
-    const W = innerWidth, H = innerHeight;
+    const W = strip.clientWidth, H = strip.clientHeight;
     const onHome = page === "home";
     const night = isNight() && onHome;
     const wx = settings.weather === "on" && onHome ? weatherNow() : null;
@@ -100,7 +99,9 @@
       drawMoon(W, H);
     }
 
-    const want = kind === "rain" || kind === "storm" ? 70 : kind === "drizzle" ? 25 : kind === "snow" ? 55 : 0;
+    // the counts are for a whole screen; the strip is a slice of one
+    const dens = Math.max(.3, W * H / 967600);
+    const want = Math.round(dens * (kind === "rain" || kind === "storm" ? 70 : kind === "drizzle" ? 25 : kind === "snow" ? 55 : 0));
     while (drops.length < want) drops.push({ x: Math.random() * W, y: Math.random() * H, s: .6 + Math.random() * .6, p: Math.random() * 6 });
     if (drops.length > want) drops.length = want;
     if (kind === "snow") {
@@ -126,7 +127,7 @@
       if (flash > 0) { ctx.fillStyle = "rgba(220,225,255," + flash + ")"; ctx.fillRect(0, 0, W, H); flash -= dt * .5; }
     }
     if (kind === "cloudy" || kind === "fog" || kind === "storm") {
-      if (!clouds.length) for (let i = 0; i < 3; i++) clouds.push({ x: Math.random() * W, y: H * (.05 + Math.random() * .3), w: W * (.25 + Math.random() * .2) });
+      if (!clouds.length) for (let i = 0; i < 3; i++) clouds.push({ x: Math.random() * W, y: H * (.05 + Math.random() * .3), w: Math.min(W * (.25 + Math.random() * .2), H * (1 + Math.random() * .6)) });
       ctx.fillStyle = kind === "fog" ? "rgba(150,150,160," + .08 + ")" : "rgba(120,120,135," + .12 + ")";
       for (const c of clouds) {
         c.x += 6 * dt;

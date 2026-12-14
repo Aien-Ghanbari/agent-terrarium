@@ -48,6 +48,13 @@ demo data.
 - **Gone from v1**: the chat list page (the Agents widget replaces it), the
   7-day page and the streak, the clock page (the Clock widget replaces it),
   the usage bars.
+- **The close-up stays, on double-tap only** (decided 2026-12-14): double-tap
+  a pet and it grows out of the strip until the screen is its colour, then
+  goes back. It never comes by itself, so the widgets stay readable.
+- **v1's bottom line moves into the widgets** (decided 2026-12-14): when the
+  Mac is gone each tile shows that its data is old or missing; *usage as of*
+  goes in the Usage tile, the swap note in the Mac tile, and *tap for sound*
+  in Settings, Sound.
 - **Modular**: every widget can be turned on or off and moved, per device.
   Anyone can add a widget of their own without touching the code.
 

@@ -6,7 +6,7 @@
   try { lastAck = Number(localStorage.getItem("terrarium-break")) || 0; } catch (e) {}
   const BREAK_AFTER = 50 * 60000;
   function breakDue() {
-    if (settings.knock !== "on" || !data || lostMac() || !data.active || closeBusy) return false;
+    if (settings.knock !== "on" || !data || lostMac() || !data.active || knockBusy) return false;
     if (isNight() || page !== "home" || Date.now() < snoozeUntil) return false;
     const now = Date.now();
     const start = data.active.start * 1000, last = data.active.last * 1000;
@@ -16,10 +16,12 @@
   function ring(x, y, size) {
     const r = document.createElement("div");
     r.className = "ring";
-    r.style.left = x - size / 2 + "px";
-    r.style.top = y - size / 2 + "px";
+    // x and y are on the screen; the ring lives in the strip, which clips it
+    const at = strip.getBoundingClientRect();
+    r.style.left = x - at.left - strip.clientLeft - size / 2 + "px";
+    r.style.top = y - at.top - strip.clientTop - size / 2 + "px";
     r.style.width = r.style.height = size + "px";
-    document.body.appendChild(r);
+    strip.appendChild(r);
     setTimeout(() => r.remove(), 800);
   }
 

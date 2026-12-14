@@ -7,11 +7,11 @@
       this.el = tpl.content.firstElementChild.cloneNode(true);
       this.pet = this.el.querySelector(".pet");
       this.el.baby = this;
+      this.el.classList.add("away");   // not in the strip until life() puts him there
       this.c = 0;
       this.mood = "sleep";
       this.chat = null;
       this.pos = { x: 0, y: 0 };
-      this.side = side;
       this.v = 0;             // goes up whenever he should stop what he is doing
       this.tv = 0;
       this.wakeUp = null;
@@ -63,19 +63,24 @@
       const s = this.size(), e = this.extra();
       return { x0: p.x - e, x1: p.x + s.w + e, y0: p.y, y1: p.y + s.h, cx: p.x + s.w / 2, cy: p.y + s.h / 2 };
     }
-    // a free spot in his half, as far as possible from the other babies
+    // the top of him standing on the ground, with his feet on its line
+    standY() { const g = stripGeo(); return StripMath.standY(g.H, g.ground, this.pet.offsetHeight); }
+    // p moved the least that keeps him and his name tag inside the strip, and
+    // no higher than the top of it nor lower than the ground
+    inside(p) {
+      const g = stripGeo(), e = this.extra(), w = this.pet.offsetWidth;
+      const x = StripMath.fit(p.x - e, w + 2 * e, g.m, g.W - g.m) + e;
+      return { x, y: Math.min(this.standY(), Math.max(g.m, p.y)) };
+    }
+    // a free spot along the ground, as far as possible from the other babies
     spot() {
-      const g = geo(), s = this.size();
-      // a long caption sticks out on both sides; keep it inside the safe area too
-      const extra = this.extra();
-      const z = half(g, side);
-      z.x0 += extra;
-      z.x1 -= extra;
-      // the spot whose box (pet and caption) covers the others' boxes least,
+      const g = stripGeo(), s = this.size(), extra = this.extra(), y = this.standY();
+      const lo = g.m + extra, hi = Math.max(lo, g.W - g.m - extra - s.w);
+      // the spot whose box (pet and name tag) covers the others' boxes least,
       // and among free ones the one furthest from them
       let best = null, bestOver = Infinity, bestCost = Infinity, bestGap = -1;
       for (let i = 0; i < 120; i++) {
-        const p = spotIn(z, s.w, s.h, g.m, s.pw * .3);
+        const p = { x: lo + Math.random() * (hi - lo), y };
         const { over, gap } = this.crowd(p);
         const cost = over + this.pathCost(p);
         if (cost < bestCost - 1 || (Math.abs(cost - bestCost) <= 1 && gap > bestGap)) { bestCost = cost; bestOver = over; bestGap = gap; best = p; }
@@ -104,10 +109,10 @@
       return cost;
     }
     // how much of the others he would cover standing at p, plus how far
-    // past the screen edge his caption would go, and the nearest one's distance
+    // past the strip's edge his name tag would go, and the nearest one's distance
     // (pad 0: only what really covers, without the room kept around each)
     crowd(p, pad) {
-      const a = this.box(p), g = geo(), mine = this.parts(p, pad);
+      const a = this.box(p), g = stripGeo(), mine = this.parts(p, pad);
       let over = 0, gap = Infinity;
       babies.forEach((o) => {
         if (o === this || o.gone) return;
@@ -118,7 +123,7 @@
         }));
         gap = Math.min(gap, Math.hypot(a.cx - b.cx, a.cy - b.cy));
       });
-      over += (Math.max(0, g.safe.l - a.x0) + Math.max(0, a.x1 - (g.W - g.safe.r))) * (a.y1 - a.y0) * 4;
+      over += (Math.max(0, -a.x0) + Math.max(0, a.x1 - g.W)) * (a.y1 - a.y0) * 4;
       return { over, gap };
     }
     set(x, y, s, ms, ease) {
@@ -126,6 +131,7 @@
       this.el.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")";
     }
     async walkTo(p, pxPerSecond, legs) {
+      p = this.inside(p);
       const dist = Math.hypot(p.x - this.pos.x, p.y - this.pos.y);
       if (dist < 2) return;
       const ms = dist / pxPerSecond * 1000;
@@ -154,23 +160,39 @@
       this.el.classList.remove("faceL", "faceR");
     }
 
-    // He walks to the middle, then up to the screen until he fills it, looks
-    // at you, glances around, and walks back.
+    // Double-tap: he leaves the strip, walks to the middle of the screen, then
+    // up to it until he fills it, looks at you, glances around, and walks back
+    // to the same spot in the strip. He crosses to a layer over the widgets
+    // for it (the strip clips what is in it).
     async closeUp() {
-      closeBusy = true;
+      knockBusy = true;
       this.tv = this.v;
-      const el = this.el;
-      const g = geo();
+      const el = this.el, home = { x: this.pos.x, y: this.pos.y };
       const pw = this.pet.offsetWidth;
+      const at = strip.getBoundingClientRect();
+      const ox = at.left + strip.clientLeft, oy = at.top + strip.clientTop;
+      el.classList.add("close", "knocking");
+      el.style.setProperty("--pet", pw + "px");
+      this.minis.style.opacity = 0;
+      document.getElementById("over").appendChild(el);
+      this.set(home.x + ox, home.y + oy, 1, 0);
+      // the same moves as in the strip, on the screen's own coordinates
+      const go = async (p, pace) => {
+        const from = new DOMMatrix(getComputedStyle(el).transform);
+        const ms = Math.hypot(p.x - from.e, p.y - from.f) / pace * 1000;
+        el.classList.toggle("faceL", p.x < from.e - 1);
+        el.classList.toggle("faceR", p.x > from.e + 1);
+        el.classList.add("walking");
+        this.set(p.x, p.y, 1, ms, "linear");
+        await pause(ms);
+        el.classList.remove("walking", "faceL", "faceR");
+      };
+      const g = geo();
       // the point between his eyes, inside the walker (see the svg viewBox)
       const cx = pw * .5, cy = pw * 7 / 18;
       // he stops with that point in the middle of the screen
       const mid = { x: g.W / 2 - cx, y: g.H / 2 - cy };
-      el.classList.add("close");
-      stage.classList.add("close");          // the text fades while he comes over
-      await this.walkTo(mid, speed() * 1.5);
-      this.pos = mid;
-      this.set(mid.x, mid.y, 1, 0);
+      await go(mid, speed() * 1.5);
       await pause(700);
 
       // How big one of his pixels gets: enough for his body to cover the whole
@@ -199,12 +221,19 @@
       this.pet.style.width = "";
       this.set(mid.x, mid.y, 1, 0);
       el.classList.remove("walking");
+      // back to the same spot in the strip (as it is now: the screen may have turned)
+      const now = strip.getBoundingClientRect();
+      const back = this.inside(home);
+      await go({ x: back.x + now.left + strip.clientLeft, y: back.y + now.top + strip.clientTop }, speed());
+      babiesEl.appendChild(el);
+      el.style.removeProperty("--pet");
+      el.classList.remove("close", "knocking");
+      this.pos = back;
+      this.set(back.x, back.y, 1, 0);
+      this.minis.style.opacity = "";
+      this.keepMinis();
       this.tv = this.v;
-      await this.walkTo(this.spot(), speed());   // back to his half, then the text returns
-      el.classList.remove("close");
-      stage.classList.remove("close");
-      closeBusy = false;
-      nextClose = Date.now() + (4 + Math.random() * 5) * 60000;
+      knockBusy = false;
     }
 
     // size him from a to b times his width over ms, keeping the point
@@ -224,41 +253,36 @@
       });
     }
 
-    async react(kind) {
-      if (kind === "close") { if (!closeBusy) await this.closeUp(); return; }
+    // a little show; want names one (a tap leaves the pick to him)
+    async react(want) {
+      if (want === "close") { if (!knockBusy) await this.closeUp(); return; }
       const kinds = this.mood === "sleep" ? ["wake"] : ["jump", "spin", "wave", "love", "giggle"];
       let k = kinds[Math.floor(Math.random() * kinds.length)];
       if (k === this.lastReaction && kinds.length > 1) k = kinds[(kinds.indexOf(k) + 1) % kinds.length];
+      if (kinds.includes(want)) k = want;
       this.lastReaction = k;
       this.el.classList.add("r-" + k);
       await pause(1600);
       this.el.classList.remove("r-" + k);
     }
 
-    // Break time: he comes to the glass and knocks, with no words. A tap
-    // tells him you are taking a break, and he stretches with you.
+    // Break time: he comes to the middle of the strip and knocks on the glass,
+    // with no words. A tap tells him you are taking a break, and he stretches
+    // with you.
     async knock() {
-      closeBusy = true;
+      knockBusy = true;
       knocking = this;
       breakAcked = false;
       this.tv = this.v;
-      const el = this.el, g = geo();
-      const pw = this.pet.offsetWidth;
-      const cx = pw * .5, cy = pw * 7 / 18;
-      const mid = { x: g.W / 2 - cx, y: g.H * .5 - cy };
-      el.classList.add("close");
-      stage.classList.add("close");
-      await this.walkTo(mid, speed() * 1.5);
-      this.pos = mid;
-      el.style.transformOrigin = cx + "px " + cy + "px";
-      const S = Math.min(2.2, g.W * .7 / pw, g.H * .6 / pw);
-      this.set(mid.x, mid.y, S, 1600, "ease-in-out");
-      await pause(1700);
+      const el = this.el, pw = this.pet.offsetWidth;
+      el.classList.add("knocking");
+      await this.walkTo({ x: (stripGeo().W - pw) / 2, y: this.standY() }, speed() * 1.5);
+      await pause(500);
       for (let round = 0; round < 6 && !breakAcked; round++) {
         for (let i = 0; i < 3 && !breakAcked; i++) {
           el.classList.add("knockhit");
           const r = el.querySelector(".armR").getBoundingClientRect();
-          ring(r.left + r.width / 2, r.top + r.height / 2, pw * S * .35);
+          ring(r.left + r.width / 2, r.top + r.height / 2, pw * .6);
           if (i === 0) knockSound();
           await pause(170);
           el.classList.remove("knockhit");
@@ -276,14 +300,10 @@
         snoozeUntil = Date.now() + 10 * 60000;
       }
       knocking = null;
-      this.set(mid.x, mid.y, 1, 1400, "ease-in-out");
-      await pause(1500);
-      el.style.transformOrigin = "";
       this.tv = this.v;
       await this.walkTo(this.spot(), speed());
-      el.classList.remove("close");
-      stage.classList.remove("close");
-      closeBusy = false;
+      el.classList.remove("knocking");
+      knockBusy = false;
     }
 
     async tick() {
@@ -291,7 +311,7 @@
       if (this.held || this.petting) { await this.nap(1000); return; }
       if (this.tapped) { const k = this.tapped; this.tapped = null; await this.react(k); return; }
       if (this.resettle) {
-        // the babies changed size or his caption grew: move if he is in the way
+        // the crowd changed or his name tag grew: move if he is in the way
         this.resettle = false;
         const now = this.crowd(this.pos).over;
         if (now > 1) {
@@ -303,6 +323,7 @@
         // back from pushing the clock away (or walking in with him)
         this.comeBack = false;
         await this.walkTo(this.spot(), speed() * 1.5, true);
+        this.el.classList.remove("away");
         this.returning = false;
         return;
       }
@@ -310,17 +331,9 @@
       const night = isNight();
       if (mood !== "needs") this.greeted = false;
 
-      if (this.side !== side) {
-        // the halves swapped: walk over
-        this.side = side;
-        this.crossing = true;
-        await this.walkTo(this.spot(), mood === "sleep" ? speed() / 2 : speed(), true);
-        this.crossing = false;
-        return;
-      }
       if (this.main && breakDue()) { await this.knock(); return; }
       if (mood === "needs") {
-        if (!this.greeted && !night && !closeBusy && page === "home") { this.greeted = true; await this.closeUp(); return; }
+        if (!this.greeted && !night && !knockBusy && page === "home") { this.greeted = true; await this.react("wave"); return; }
         await this.nap(1000);
         return;
       }
@@ -338,7 +351,6 @@
         return;
       }
       // hanging out
-      if (this.main && !night && !closeBusy && page === "home" && Date.now() > nextClose) { await this.closeUp(); return; }
       await this.walkTo(this.spot(), night ? speed() / 3 : speed());
       if (Math.random() < .6) await this.lookAround();
       await this.nap((night ? 20000 : 4000) + Math.random() * 12000);
@@ -348,18 +360,20 @@
       this.pos = this.spot();
       if (Date.now() - loadedAt < 3000 || this.gone) {
         this.set(this.pos.x, this.pos.y, 1, 0);
+        this.el.classList.remove("away");
       } else {
-        // a new chat's baby walks in from the nearest side of the screen
-        const g = geo(), w = this.size().w + 2 * this.extra(), to = this.pos;
+        // a new chat's baby walks in from the nearest side of the strip (off its
+        // edge, where the strip's overflow hides him, until he is in)
+        const g = stripGeo(), w = this.size().w + 2 * this.extra(), to = this.pos;
         const x = to.x + w / 2 < g.W / 2 ? -w - 20 : g.W + 20;
         this.set(x, to.y, 1, 0);
         this.el.getBoundingClientRect();
         const ms = Math.abs(to.x - x) / (speed() * 1.3) * 1000;
-        this.el.classList.add("walking", to.x < x ? "faceL" : "faceR");
+        this.el.classList.add("away", "walking", to.x < x ? "faceL" : "faceR");
         this.set(to.x, to.y, 1, ms, "linear");
         this.keepMinis();
         await pause(ms);
-        this.el.classList.remove("walking", "faceL", "faceR");
+        this.el.classList.remove("away", "walking", "faceL", "faceR");
       }
       while (!this.gone) {
         try { await this.tick(); } catch (e) { await pause(1000); }
@@ -383,9 +397,9 @@
         // start beside him, where he is right now
         const here = new DOMMatrix(getComputedStyle(this.el).transform);
         const pw = this.pet.offsetWidth, ph = this.pet.offsetHeight;
-        m.style.width = pw * .3 + "px";
-        moveMini(m, here.e + this.pet.offsetLeft + (i % 2 ? .78 : -.08) * pw,
-                 miniY(m, here.f + this.pet.offsetTop, ph, 0), 0);
+        const at = miniIn(m, here.e + this.pet.offsetLeft + (i % 2 ? .78 : -.08) * pw,
+                          miniY(m, here.f + this.pet.offsetTop, ph, 0));
+        moveMini(m, at.x, at.y, 0);
         m.next = setTimeout(() => wander(m), 300 + i * 400);
       }
       while (live().length > n) {
@@ -401,18 +415,18 @@
         m.next = setTimeout(() => wander(m), 150 + Math.random() * 900);
       });
     }
-    // a closed chat's baby walks off the nearest side of the screen
+    // a closed chat's baby walks off the nearest side of the strip
     async remove() {
       this.gone = true;
       this.setMinis(0);
       this.poke();
       await pause(60);   // let his current walk stop first
-      const g = geo(), w = this.size().w + 2 * this.extra();
+      const g = stripGeo(), w = this.size().w + 2 * this.extra();
       const m = new DOMMatrix(getComputedStyle(this.el).transform);
       const x = m.e + w / 2 < g.W / 2 ? -w - 20 : g.W + 20;
       const ms = Math.abs(x - m.e) / (speed() * 1.5) * 1000;
       this.el.classList.remove("faceL", "faceR");
-      this.el.classList.add("walking", x < m.e ? "faceL" : "faceR");
+      this.el.classList.add("away", "walking", x < m.e ? "faceL" : "faceR");
       this.set(x, m.f, m.a, ms, "linear");
       await pause(ms + 100);
       this.el.remove();
@@ -434,6 +448,11 @@
     m.style.transform = "translate(" + x + "px," + y + "px)";
     return sec;
   }
+  // a helper's top-left corner, moved the least that keeps it inside the strip
+  function miniIn(m, x, y) {
+    const g = stripGeo();
+    return { x: StripMath.fit(x, m.offsetWidth, 4, g.W - 4), y: StripMath.fit(y, m.offsetHeight, 4, g.H - 4) };
+  }
   // a helper's feet on the same line as its parent's (feet at y 10 in both
   // pictures), give or take a little, so it never stands on the name below
   function miniY(m, oy, ph, jitter) {
@@ -443,9 +462,8 @@
   function wander(m) {
     clearTimeout(m.next);
     if (!m.isConnected || m.classList.contains("bye")) return;
-    const b = m.baby, g = geo(), s = g.safe;
+    const b = m.baby;
     const pw = b.pet.offsetWidth, ph = b.pet.offsetHeight;
-    m.style.width = pw * .3 + "px";
     const ox = b.pos.x + b.pet.offsetLeft, oy = b.pos.y + b.pet.offsetTop;
     // a few spots around him; take the one clear of the other babies and
     // their helpers (a bump now and then is fine, so close calls still count)
@@ -454,9 +472,8 @@
     for (let i = 0; i < 8 && least > 0; i++) {
       let cx = ox + (-.55 + Math.random() * 1.35) * pw;
       let cy = miniY(m, oy, ph, (-.1 + Math.random() * .13) * ph);
-      // stay fully on the screen
-      cx = Math.min(Math.max(cx, s.l + 4), g.W - s.r - mw - 4);
-      cy = Math.min(Math.max(cy, s.t + 4), g.H - s.b - mh - 4);
+      // stay fully in the strip
+      ({ x: cx, y: cy } = miniIn(m, cx, cy));
       const r = { x0: cx, x1: cx + mw, y0: cy, y1: cy + mh };
       let over = 0;
       const add = (q, k) => { over += k * Math.max(0, Math.min(r.x1, q.x1) - Math.max(r.x0, q.x0)) * Math.max(0, Math.min(r.y1, q.y1) - Math.max(r.y0, q.y0)); };
@@ -471,10 +488,10 @@
     const sec = moveMini(m, x, y, m.pace * (far ? 1.4 : 1));
     m.next = setTimeout(() => wander(m), sec * 1000 + 2500 + Math.random() * 5000);
   }
-  // a finished helper walks off the nearest side of the screen
+  // a finished helper walks off the nearest side of the strip
   function miniLeaves(m) {
     clearTimeout(m.next);
-    const now = miniAt(m), W = innerWidth, w = m.offsetWidth;
+    const now = miniAt(m), W = strip.clientWidth, w = m.offsetWidth;
     const to = now.x + w / 2 < W / 2 ? -w - 10 : W + 10;
     const sec = Math.max(1, Math.abs(to - now.x) / (speed() * 1.2));
     m.classList.toggle("faceL", to < now.x);

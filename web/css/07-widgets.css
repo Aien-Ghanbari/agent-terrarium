@@ -32,8 +32,28 @@
   #widgets.narrow .tile .lab { font-size: 11px; }
   .tile .ph { margin-top: 6px; font-size: 14px; color: var(--w-muted); white-space: pre; }
 
-  /* the pets' strip: empty until the pets move in */
-  #strip { position: absolute; left: 0; right: 0; bottom: 0; height: 25%; pointer-events: none; }
-
-  /* v1's home panel and top line give way to the grid; the other pages stay */
-  #usage, #top { visibility: hidden; }
+  /* the pets' strip: a panel along the bottom 25% with a ground line; the pets
+     live in it and nowhere else. It takes touches (petting), the grid above it
+     keeps its own. The sizes are the design's: tablet, then phone. */
+  #strip {
+    --pet: 44px; --mini: 18px; --ground: 40px; --tag-max: 84px;
+    position: absolute; z-index: 1; overflow: hidden;
+    top: 75%; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+    bottom: max(24px, calc(env(safe-area-inset-bottom) + 8px));
+    border-radius: 26px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .07);
+  }
+  /* the close-up leaves the strip for this layer, over the widgets */
+  #over { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+  #ground {
+    position: absolute; left: 0; right: 0; bottom: 0; height: var(--ground);
+    background: rgba(255, 255, 255, .04); border-top: 1px solid rgba(255, 255, 255, .07);
+  }
+  #strip .caption { font-size: 11px; line-height: 15px; padding: 3px 8px; border-radius: 9px; }
+  @media (min-width: 900px) {
+    #strip {
+      --pet: 64px; --mini: 26px; --ground: 44px; --tag-max: 120px;
+      left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom)); border-radius: 28px;
+    }
+    #strip .caption { font-size: 12px; line-height: 16px; padding: 3px 9px; border-radius: 10px; }
+  }
