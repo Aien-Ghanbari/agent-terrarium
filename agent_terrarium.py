@@ -82,6 +82,9 @@ TOOL_HOLD = 30
 TOOL_SHOWN = 90
 # The page shows at most this many chats.
 CHATS_SHOWN = 6
+# Chats that ended in this many hours are listed as recently done, at most RECENT_SHOWN.
+RECENT_HOURS = 12
+RECENT_SHOWN = 3
 # A gap this long ends a stretch of use (for the break knock).
 BREAK_GAP = 15 * 60
 # Usage history: one point per 10 minutes, for 7 days.
@@ -255,6 +258,47 @@ def chat_closed(s):
     return False
 
 
+def keep_recent(state, s, now):
+    """A chat that just ended is kept for the page's list of recently done chats."""
+    ended = s.get("ended") or {}
+    if not ended.get("t"):
+        return  # it never finished a turn, so nothing was done
+    try:
+        title = chat_title(s)
+    except Exception:
+        title = ""
+    keep = [r for r in state.get("recent") or [] if now - r.get("t", 0) < RECENT_HOURS * 3600]
+    keep.append({"title": title, "project": s.get("project", ""), "c": s.get("c", 0),
+                 "t": int(ended["t"]), "ran": ended.get("ran")})
+    state["recent"] = keep[-10:]
+
+
+def recent_chats(state, now, closed=()):
+    """The last RECENT_SHOWN chats that ended in the past RECENT_HOURS hours, newest
+    first: [{"title", "project", "c", "t" (when it ended), "ran" (seconds it ran)}].
+    They come from the chats kept when SessionEnd was seen, plus `closed`, chats
+    whose end was never seen (their process died). Pure: no files are read."""
+    out = []
+    for r in list(state.get("recent") or []) + list(closed):
+        t = r.get("t") or 0
+        if not t or now - t >= RECENT_HOURS * 3600 or t > now + 60:
+            continue
+        ran = r.get("ran")
+        out.append({"title": str(r.get("title") or "")[:60], "project": str(r.get("project") or "")[:24],
+                    "c": int(r.get("c") or 0), "t": int(t),
+                    "ran": int(ran) if isinstance(ran, (int, float)) and ran >= 0 else None})
+    out.sort(key=lambda r: -r["t"])
+    return out[:RECENT_SHOWN]
+
+
+def mood_counts(moods):
+    """Open chats by mood (only the moods that occur), for the page's +N more."""
+    counts = {}
+    for m in moods:
+        counts[m] = counts.get(m, 0) + 1
+    return counts
+
+
 def cmd_hook(what):
     data = read_stdin_json()
     sid = data.get("session_id") or "unknown"
@@ -264,7 +308,9 @@ def cmd_hook(what):
     def change(state):
         sessions = state["sessions"]
         if what == "end":
-            sessions.pop(sid, None)
+            gone = sessions.pop(sid, None)
+            if gone:
+                keep_recent(state, gone, now)
             return
         s = sessions.get(sid)
         if not s or now - s.get("t", 0) > SESSION_TIMEOUT:
@@ -290,7 +336,8 @@ def cmd_hook(what):
 
         if what in ("done", "failed"):
             since = s.get("since")
-            s["ended"] = {"name": what, "t": now, "long": bool(since and now - since > LONG_TASK)}
+            s["ended"] = {"name": what, "t": now, "long": bool(since and now - since > LONG_TASK),
+                          "ran": int(now - since) if since else None}
             s["state"] = "idle"
             s["since"] = None
             # helpers sent to the background keep running after the turn ends,
@@ -539,7 +586,12 @@ def view():
     now = time.time()
     moods = []
     chats = []
+    lost = []  # chats gone without a SessionEnd, for the recently done list
     for s in state.get("sessions", {}).values():
+        gone = now - s.get("t", 0) > SESSION_TIMEOUT or chat_closed(s)
+        if gone and (s.get("ended") or {}).get("t") and now - s["ended"]["t"] < RECENT_HOURS * 3600:
+            lost.append({"title": chat_title(s), "project": s.get("project", ""), "c": s.get("c", 0),
+                         "t": s["ended"]["t"], "ran": s["ended"].get("ran")})
         if now - s.get("t", 0) > SESSION_TIMEOUT:
             continue
         if "c" not in s:
@@ -568,6 +620,7 @@ def view():
     # dropped for an old sleeping one; then colour order, so pets keep places.
     rank = {"needs": 0, "working": 1, "done": 2, "failed": 2}
     chats.sort(key=lambda x: (rank.get(x["mood"], 3), -x["t"]))
+    counts = mood_counts(moods)  # every open chat, not only the ones sent
     chats = chats[:CHATS_SHOWN]
     for x in chats:
         del x["t"]
@@ -616,7 +669,8 @@ def view():
         mac = None
 
     return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac,
-            "chats": chats, "week": week, "streak": streak(days),
+            "chats": chats, "agents": {"recent": recent_chats(state, now, lost), "counts": counts},
+            "week": week, "streak": streak(days),
             "history": state.get("history", []), "weather": weather,
             "active": state.get("active"), "birthday": read_config().get("birthday"),
             "workdays": read_config().get("workdays"),
