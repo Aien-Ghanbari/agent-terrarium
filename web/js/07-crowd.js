@@ -8,38 +8,15 @@
     return true;
   }
 
-  // fitK shrinks them further when the screen is too small for them all
-  // (moved tells whether they have had a go at moving apart since the last size change)
-  let stageK = null, fitK = 1, moved = false, settleTimer = null;
-  function setStageK(k) {
-    stageK = k;
-    stage.style.setProperty("--k", k * fitK);
-    moved = false;
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(settle, 1700);   // after the size change has finished
-  }
-  // every baby checks he isn't standing on another one's caption, or off the edge.
-  // If one still covers someone after they have moved apart, and has nowhere
-  // better to go, they all get a little smaller.
+  // Every baby checks he isn't standing on another one's name tag; if he is and
+  // has a better place, he moves. Called when the crowd changes, and now and then.
+  let settleTimer = null, lastCount = 0;
   function settle() {
-    if (closeBusy || page !== "home") return;
-    const here = babies.filter((b) => !b.gone);
-    const still = here.filter((b) => !b.held && !b.el.classList.contains("walking"));
-    if (moved && fitK > .65 && still.length > 1 && still.length === here.length &&
-        still.some((b) => b.crowd(b.pos, 0).over > 150 && b.crowd(b.spot(), 0).over > 150)) {
-      fitK = Math.max(.65, fitK * .82);
-      setStageK(stageK);
-      return;
-    }
-    still.forEach((b) => { b.resettle = true; b.poke(); });
-    if (!moved) {
-      // look again once they have walked
-      moved = true;
-      clearTimeout(settleTimer);
-      settleTimer = setTimeout(settle, 6000);
-    }
+    if (knockBusy || page !== "home") return;
+    babies.filter((b) => !b.gone && !b.held && !b.el.classList.contains("walking"))
+      .forEach((b) => { b.resettle = true; b.poke(); });
   }
-  setInterval(settle, 15000);   // captions grow ("working 9m" becomes "working 10m")
+  setInterval(settle, 15000);   // a new name tag can be wider than the last
   function updateBabies(chats) {
     const shown = chats ? chats.filter(onScreen) : [];
     const list = shown.length ? shown : [null];
@@ -54,9 +31,11 @@
       if (!keep.has(babies[i].c)) babies.splice(i, 1)[0].remove();
     }
     while (babies.length > list.length) babies.pop().remove();
-    const k = [1, 1, .78, .66, .58, .52, .48][list.length] || .48;
-    if (k !== stageK) { fitK = 1; setStageK(k); }
-    const many = list.length > 1;
+    if (list.length !== lastCount) {
+      lastCount = list.length;
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(settle, 1700);   // once the new one has walked in
+    }
     // each chat keeps the baby it already had; new chats take the free ones
     const pairs = babies.map((b) => list.find((chat) => chat && b.chat && chat.c === b.chat.c));
     const free = list.filter((chat) => !pairs.includes(chat));
@@ -76,17 +55,32 @@
       const cls = "pet " + kindClass() + " " + looksFor(b, chat);
       if (b.pet.className !== cls) b.pet.className = cls;
       b.el.querySelector(".bubble").textContent = mood === "done" ? "✓" : mood === "failed" ? "?" : "!";
-      const cap = captionFor(b, chat, many);
-      const capEl = b.el.querySelector(".caption");
-      capEl.textContent = "";
-      if (cap.project) {
-        const p = document.createElement("b");
-        p.textContent = cap.project;
-        capEl.appendChild(p);
-        capEl.appendChild(document.createTextNode(" · "));
-      }
-      capEl.appendChild(document.createTextNode(cap.text));
+      b.el.querySelector(".caption").textContent = tagFor(b, chat);
       b.setMinis(settings.helpers === "on" && chat && chat.mood === "working" ? chat.agents || 0 : 0);
     });
   }
 
+
+  // For checking only, nothing in the page calls it (run strayPets() in the
+  // console): the babies (and what they wear and hold), name tags, speech marks and helpers that are not
+  // inside the strip, [] when all is well. One walking in or out, or in the close-up, is skipped.
+  function strayPets() {
+    const g = stripGeo(), at = strip.getBoundingClientRect();
+    const ox = at.left + strip.clientLeft, oy = at.top + strip.clientTop;
+    const out = [];
+    const test = (what, el) => {
+      const r = el.getBoundingClientRect();
+      const sides = StripMath.outside({ x0: r.left - ox, y0: r.top - oy, x1: r.right - ox, y1: r.bottom - oy }, g.W, g.H, 1);
+      if (sides.length) out.push(what + ": " + sides.join(", "));
+    };
+    babies.forEach((b, i) => {
+      if (b.gone || b.el.classList.contains("away") || b.el.classList.contains("close")) return;
+      test("pet " + i, b.pet);
+      test("art " + i, b.pet.querySelector(".baby"));    // with his hat, what he holds, his arms
+      b.el.querySelectorAll(".zzz").forEach((x) => { if (+getComputedStyle(x).opacity > .1) test("zzz " + i, x); });
+      test("tag " + i, b.el.querySelector(".caption"));
+      b.el.querySelectorAll(".bubble, .heart, .hp").forEach((x) => { if (+getComputedStyle(x).opacity > .1) test("mark " + i, x); });
+      b.minis.querySelectorAll(".mini:not(.bye)").forEach((m, j) => test("helper " + i + "." + j, m));
+    });
+    return out;
+  }

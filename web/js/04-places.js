@@ -1,44 +1,27 @@
   // ---------- where things may go ----------
-  const stage = document.getElementById("stage");
-  const panel = document.getElementById("usage");
+  const strip = document.getElementById("strip");
+  const groundEl = document.getElementById("ground");
   const babiesEl = document.getElementById("babies");
   const tpl = document.getElementById("tpl");
   const safeEl = document.getElementById("safe");
-  const SWAP_EVERY = 8 * 60000;
-  const DRIFT_EVERY = 3 * 60000;   // text drifts a little against burn-in,
-  const DRIFT_MS = 150000;         // slowly enough that you barely see it move    // the babies and the panel trade halves
-  let side = Math.random() < .5 ? 0 : 1;   // which half the babies are in
-  let lastSwap = Date.now();
-  let nextClose = Date.now() + 45000;      // first close-up soon, then every few minutes
-  let closeBusy = false;                   // one close-up (or knock) at a time
+  const DRIFT_EVERY = 3 * 60000;   // a page's text drifts a little against burn-in,
+  const DRIFT_MS = 150000;         // slowly enough that you barely see it move
+  let knockBusy = false;           // one knock at a time
 
   function insets() {
     const s = getComputedStyle(safeEl);
     return { t: parseFloat(s.paddingTop) || 0, r: parseFloat(s.paddingRight) || 0,
              b: parseFloat(s.paddingBottom) || 0, l: parseFloat(s.paddingLeft) || 0 };
   }
+  // the whole screen, for the other pages
   function geo() {
     const W = innerWidth, H = innerHeight;
-    return { W, H, portrait: H > W, m: Math.min(W, H) * .04, safe: insets(),
-             uw: panel.offsetWidth, uh: panel.offsetHeight };
+    return { W, H, portrait: H > W, m: Math.min(W, H) * .04, safe: insets() };
   }
-  // one half of the safe part of the screen
-  function half(g, which) {
-    const s = g.safe;
-    const x0 = s.l, x1 = g.W - s.r, y0 = s.t, y1 = g.H - s.b;
-    // the top of the screen starts below the clock line, so nothing covers it
-    const top = Math.max(y0, clockBottom());
-    if (g.portrait) {
-      const mid = (y0 + y1) / 2;
-      return { x0, x1, y0: which ? mid : top, y1: which ? y1 : mid };
-    }
-    const mid = (x0 + x1) / 2;
-    return { x0: which ? mid : x0, x1: which ? x1 : mid, y0: top, y1 };
-  }
-  // the bottom of the clock line (it drifts up to 12px down), or 0 when it is off
-  function clockBottom() {
-    const t = document.getElementById("top");
-    return t.textContent ? t.offsetTop + t.offsetHeight + 12 : 0;
+  // the strip, where the babies live: its size in pixels, the height of the
+  // ground in it, and the room kept free along its sides
+  function stripGeo() {
+    return { W: strip.clientWidth, H: strip.clientHeight, ground: groundEl.offsetHeight, m: 8 };
   }
   // a random top-left corner that keeps a w x h box inside the zone
   function spotIn(z, w, h, m, top) {
@@ -58,21 +41,5 @@
     return turn(a, b, c) !== turn(a, b, d) && turn(c, d, a) !== turn(c, d, b);
   }
   function speed() { const g = geo(); return Math.max(g.W, g.H) * .07; }  // pixels a second
-  function placePanel(ms) {
-    const g = geo();
-    const z = half(g, 1 - side);
-    // on a small screen the panel can be bigger than its half: shrink it to fit
-    const k = Math.min(1, (z.x1 - z.x0 - 2 * g.m) / g.uw, (z.y1 - z.y0 - 2 * g.m) / g.uh);
-    const p = spotIn(z, g.uw * k, g.uh * k, g.m, 0);
-    panel.style.transition = (ms ? "transform " + ms + "ms ease-in-out, " : "") + "opacity 1s";
-    panel.style.transform = "translate(" + p.x + "px," + p.y + "px) scale(" + k + ")";
-  }
-  // the panel grows when new lines arrive (the Mac gauges): find it a place again
-  let panelH = 0;
-  new ResizeObserver(() => {
-    if (Math.abs(panel.offsetHeight - panelH) < 2) return;
-    panelH = panel.offsetHeight;
-    if (!closeBusy) placePanel(1200);
-  }).observe(panel);
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 

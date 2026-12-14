@@ -40,7 +40,7 @@
   .walker.dozing .eyes { transform: scaleY(.15); }
   .walker.dozing .zzz { opacity: 1; }
   .walker.dozing .smile { display: none; }
-  .hp { position: absolute; color: var(--c); font-size: calc(var(--k, 1) * min(4vw, 5.5vh)); pointer-events: none;
+  .hp { position: absolute; color: var(--c); font-size: calc(var(--pet, 64px) * .22); pointer-events: none;
         animation: hp 1.3s ease-out forwards; }
   /* picked up: legs dangle, arms up, and a plop when let go */
   .walker.held { z-index: 4; }
@@ -53,12 +53,13 @@
   .walker.knockhit .armR { transform: translate(-1px, -1.2px) scale(1.5); }
   .walker.stretch .armL, .walker.stretch .armR { animation: stretch 2.4s ease-in-out; }
   .walker.stretch .baby { animation: tall 2.4s ease-in-out; transform-origin: 50% 100%; }
-  .ring { position: fixed; border: 3px solid rgba(232, 228, 220, .55); border-radius: 50%;
+  .ring { position: absolute; border: 3px solid rgba(232, 228, 220, .55); border-radius: 50%;
           pointer-events: none; animation: ring .7s ease-out forwards; z-index: 6; }
 
-  /* the close-up: he walks up to the screen and looks at you */
-  #usage { transition: opacity 1s; }
-  #stage.close #usage { opacity: 0 !important; }
+  /* the break knock: he stands in front of the rest */
+  .walker.knocking { z-index: 5; }
+
+  /* the close-up: he leaves the strip, walks up to the screen and looks at you */
   .walker.close .caption, .walker.close .zzz, .walker.close .bubble { opacity: 0 !important; }
   .walker.close { z-index: 5; }
   .walker.near .shine { opacity: 1; }

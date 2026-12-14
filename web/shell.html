@@ -22,29 +22,10 @@
 </head>
 <body class="pixel">
 <div id="safe"></div>
-<canvas id="sky"></canvas>
-<div id="stage">
-  <div id="top"></div>
-  <div id="babies"></div>
-  <div id="usage">
-    <div class="meter" id="m5">
-      <div class="row"><span class="label">Session (5 h)</span><span class="pct">--</span></div>
-      <div class="track"><div class="fill"></div><div class="pace"></div></div>
-      <div class="reset">&nbsp;</div>
-    </div>
-    <div class="meter" id="mw">
-      <div class="row"><span class="label">Week</span><span class="pct">--</span></div>
-      <div class="track"><div class="fill"></div><div class="pace"></div></div>
-      <div class="reset">&nbsp;</div>
-    </div>
-    <div id="mac"></div>
-    <div id="today"></div>
-    <div id="foot">waiting for the Mac</div>
-  </div>
-</div>
-
 <div id="widgets"></div>
-<div id="strip"></div>
+<div id="strip"><div id="ground"></div><canvas id="sky"></canvas><div id="babies"></div></div>
+
+<div id="over"></div>
 
 <section class="page" id="p-chats"><div class="wrap">
   <h2>Chats</h2>
@@ -84,8 +65,6 @@
       <button data-v="on">On</button><button data-v="off">Off</button></div>
     <div class="opt" data-key="gauges"><div class="name">Mac gauges (tap each)</div>
       <button data-g="cpu">CPU</button><button data-g="gpu">GPU</button><button data-g="mem">Memory</button><button data-g="heat">Heat</button><button data-g="swap">Swap</button></div>
-    <div class="opt" data-key="top"><div class="name">Clock and weather at the top</div>
-      <button data-v="on">On</button><button data-v="off">Off</button></div>
   </div>
   <div class="small">Swipe left and right for pages, up for the clock.</div>
 </div></section>

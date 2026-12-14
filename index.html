@@ -43,20 +43,16 @@
     position: fixed; inset: 0; visibility: hidden; pointer-events: none;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
-  #sky { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* the sky is the strip's own: weather, stars, the moon and confetti stay in it */
+  #sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-  /* Everything moves: the babies walk around one half of the screen, the
-     usage panel drifts in the other, and every few minutes they swap halves. */
-  /* --k is the babies' size; registered so it can shrink and grow smoothly */
-  @property --k { syntax: "<number>"; inherits: true; initial-value: 1; }
-  #stage { position: absolute; inset: 0; transition: opacity 2s ease, --k 1.5s ease-in-out; }
-  .walker, #usage { position: absolute; left: 0; top: 0; }
-  #usage { will-change: transform; transform-origin: 0 0; }
-  .walker { transform-origin: 0 0; }
+  /* The babies live in the strip along the bottom (see 07-widgets.css). */
+  #babies { position: absolute; inset: 0; }
+  .walker { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 
   /* ---------- a baby ---------- */
-  .pet { position: relative; width: calc(var(--k, 1) * min(28vw, 42vh)); cursor: pointer; }
-  @media (orientation: portrait) { .pet { width: calc(var(--k, 1) * min(52vw, 24vh)); } .caption { max-width: 84vw; } }
+  /* --pet is the size on the strip; the clock page's pusher sets its own */
+  .pet { position: relative; width: var(--pet, 64px); cursor: pointer; }
   .pet svg { width: 100%; display: block; overflow: visible; shape-rendering: crispEdges; }
   .body { fill: var(--c); }
   .eye { fill: #000; }
@@ -68,18 +64,20 @@
   .bubble, .heart {
     position: absolute; left: 50%; top: -16%;
     transform: translateX(-50%);
-    font-weight: 700; font-size: calc(var(--k, 1) * min(5vw, 7vh)); color: var(--c);
+    font-weight: 700; font-size: calc(var(--pet, 64px) * .3); color: var(--c);
     white-space: nowrap; opacity: 0; transition: opacity .4s; pointer-events: none;
   }
+  /* the name tag: a pill in the pet's colour, under it */
   .caption {
     /* out of the walker's own box, so the walker is only as wide as the pet */
     position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
-    width: max-content; max-width: 42vw; overflow: hidden; text-overflow: ellipsis;
-    text-align: center; margin-top: 1.4vh;
-    font-size: min(3vw, 4.4vh, 22px); color: var(--dim); letter-spacing: .04em;
+    width: max-content; max-width: var(--tag-max, 120px); overflow: hidden; text-overflow: ellipsis;
+    text-align: center; margin-top: 4px; padding: 3px 9px; border-radius: 10px;
+    font-size: 12px; font-weight: 600; line-height: 16px;
+    background: color-mix(in srgb, var(--c) 16%, transparent);
+    color: color-mix(in srgb, var(--c) 62%, #fff);
     white-space: nowrap; transition: opacity .8s;
   }
-  .caption b { color: var(--c); font-weight: 600; }
   .zzz { opacity: 0; fill: var(--dim); font-size: 2.2px; font-weight: 700; }
   .zzz text { animation: float 4s linear infinite; }
   .zzz text:nth-child(2) { animation-delay: 2s; }
@@ -115,13 +113,12 @@
   /* little helpers for subagents, in their parent's colour */
   .minis { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity .6s; }
   /* each helper walks on its own, at its own pace, to spots around its parent */
-  .mini { position: absolute; left: 0; top: 0; transition: opacity .6s; }
+  .mini { position: absolute; left: 0; top: 0; width: var(--mini, 26px); transition: opacity .6s; }
   .mini.faceL svg { transform: scaleX(-1); }
   .mini svg { width: 100%; display: block; shape-rendering: crispEdges; }
   .mini .m { animation: hop 1.4s ease-in-out infinite; }
   .mini .legA { animation: step .3s steps(1) infinite; }
   .mini .legB { animation: step .3s steps(1) infinite .15s; }
-  .walker.close + .minis, .walker.near + .minis { opacity: 0; }
 
   /* ---------- the other characters (Looks and sound, Character) ---------- */
   .body2 { fill: color-mix(in srgb, var(--c) 72%, #000); }
@@ -198,7 +195,7 @@
   .walker.dozing .eyes { transform: scaleY(.15); }
   .walker.dozing .zzz { opacity: 1; }
   .walker.dozing .smile { display: none; }
-  .hp { position: absolute; color: var(--c); font-size: calc(var(--k, 1) * min(4vw, 5.5vh)); pointer-events: none;
+  .hp { position: absolute; color: var(--c); font-size: calc(var(--pet, 64px) * .22); pointer-events: none;
         animation: hp 1.3s ease-out forwards; }
   /* picked up: legs dangle, arms up, and a plop when let go */
   .walker.held { z-index: 4; }
@@ -211,12 +208,13 @@
   .walker.knockhit .armR { transform: translate(-1px, -1.2px) scale(1.5); }
   .walker.stretch .armL, .walker.stretch .armR { animation: stretch 2.4s ease-in-out; }
   .walker.stretch .baby { animation: tall 2.4s ease-in-out; transform-origin: 50% 100%; }
-  .ring { position: fixed; border: 3px solid rgba(232, 228, 220, .55); border-radius: 50%;
+  .ring { position: absolute; border: 3px solid rgba(232, 228, 220, .55); border-radius: 50%;
           pointer-events: none; animation: ring .7s ease-out forwards; z-index: 6; }
 
-  /* the close-up: he walks up to the screen and looks at you */
-  #usage { transition: opacity 1s; }
-  #stage.close #usage { opacity: 0 !important; }
+  /* the break knock: he stands in front of the rest */
+  .walker.knocking { z-index: 5; }
+
+  /* the close-up: he leaves the strip, walks up to the screen and looks at you */
   .walker.close .caption, .walker.close .zzz, .walker.close .bubble { opacity: 0 !important; }
   .walker.close { z-index: 5; }
   .walker.near .shine { opacity: 1; }
@@ -268,38 +266,8 @@
   }
   @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 
-  /* ---------- usage ---------- */
-  #usage { width: min(40vw, 520px); }
-  @media (orientation: portrait) { #usage { width: min(84vw, 560px); } }
-  .meter { margin-bottom: 3.6vh; }
-  .row { display: flex; justify-content: space-between; align-items: baseline; }
-  .label { font-size: min(3.2vw, 4.6vh, 26px); color: var(--dim); }
-  .pct { font-size: min(7vw, 10vh, 64px); font-weight: 700; font-variant-numeric: tabular-nums; }
-  .track {
-    position: relative; height: min(2.2vw, 3.2vh, 18px); margin: 1.2vh 0;
-    background: var(--track); border-radius: 99px; overflow: hidden;
-  }
-  .fill { height: 100%; width: 0; border-radius: 99px; background: var(--green); transition: width 1s ease, background 1s; }
-  .pace { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--dim); }
-  .reset, #today { font-size: min(2.8vw, 4vh, 22px); color: var(--dim); }
-  .reset .soon { color: var(--amber); }
-  #today { margin-bottom: .6vh; }
-  #today .swapping { color: var(--amber); }
-  /* a small clock and the weather at the top, drifting a little.
-     Always at least 34px down: on an iPad the status bar (time, Wi-Fi) and
-     the window's three-dot handle sit over the page without counting as an
-     unsafe area, and they would cover it. */
-  #top {
-    position: absolute; left: 50%; top: calc(max(env(safe-area-inset-top), 34px) + 1.4vh);
-    transform: translateX(-50%); white-space: nowrap; pointer-events: none;
-    font-size: min(3vw, 3.6vh, 20px); color: var(--dim); font-variant-numeric: tabular-nums;
-    transition: opacity 1s;
-  }
-  #top:empty, #stage.close #top { opacity: 0; }
-  /* the Mac: round gauges for CPU, GPU, memory and heat */
-  #mac { display: flex; gap: min(3vw, 4vh, 28px); margin-bottom: 2vh; }
-  #mac:empty { display: none; }
-  /* the gauges share the panel's width, each at most 104px */
+  /* ---------- the Mac gauges ---------- */
+  /* round gauges for CPU, GPU, memory and heat; no panel draws them until the Mac widget */
   .dial { flex: 1 1 0; min-width: 0; max-width: 104px; text-align: center; font-size: min(2.2vw, 3vh, 17px); color: var(--dim); }
   .dial svg { display: block; width: 100%; height: auto; margin: 0 auto .4vh; }
   .dial .back { fill: none; stroke: var(--track); stroke-width: 9; stroke-linecap: round; }
@@ -309,12 +277,6 @@
   .dial .seg { fill: none; stroke: var(--track); stroke-width: 9; transition: stroke .6s; }
   .dial .word { font-size: 17px; font-weight: 700; transition: fill .6s; }
   .dial.hot .on { animation: pulse 1.6s ease-in-out infinite; }
-  #foot { font-size: min(2.6vw, 3.6vh, 20px); color: var(--dim); }
-  #foot.old { color: var(--amber); }
-  #foot .tap { color: var(--accent); }
-
-  /* burn-in care: dimmer when nothing is happening */
-
   /* ---------- the other pages ---------- */
   .page { position: absolute; inset: 0; background: var(--bg); display: none; z-index: 10; }
   .page.on { display: block; animation: fadein .35s ease; }
@@ -400,38 +362,39 @@
   #widgets.narrow .tile .lab { font-size: 11px; }
   .tile .ph { margin-top: 6px; font-size: 14px; color: var(--w-muted); white-space: pre; }
 
-  /* the pets' strip: empty until the pets move in */
-  #strip { position: absolute; left: 0; right: 0; bottom: 0; height: 25%; pointer-events: none; }
-
-  /* v1's home panel and top line give way to the grid; the other pages stay */
-  #usage, #top { visibility: hidden; }
+  /* the pets' strip: a panel along the bottom 25% with a ground line; the pets
+     live in it and nowhere else. It takes touches (petting), the grid above it
+     keeps its own. The sizes are the design's: tablet, then phone. */
+  #strip {
+    --pet: 44px; --mini: 18px; --ground: 40px; --tag-max: 84px;
+    position: absolute; z-index: 1; overflow: hidden;
+    top: 75%; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+    bottom: max(24px, calc(env(safe-area-inset-bottom) + 8px));
+    border-radius: 26px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .07);
+  }
+  /* the close-up leaves the strip for this layer, over the widgets */
+  #over { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+  #ground {
+    position: absolute; left: 0; right: 0; bottom: 0; height: var(--ground);
+    background: rgba(255, 255, 255, .04); border-top: 1px solid rgba(255, 255, 255, .07);
+  }
+  #strip .caption { font-size: 11px; line-height: 15px; padding: 3px 8px; border-radius: 9px; }
+  @media (min-width: 900px) {
+    #strip {
+      --pet: 64px; --mini: 26px; --ground: 44px; --tag-max: 120px;
+      left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom)); border-radius: 28px;
+    }
+    #strip .caption { font-size: 12px; line-height: 16px; padding: 3px 9px; border-radius: 10px; }
+  }
 </style>
 </head>
 <body class="pixel">
 <div id="safe"></div>
-<canvas id="sky"></canvas>
-<div id="stage">
-  <div id="top"></div>
-  <div id="babies"></div>
-  <div id="usage">
-    <div class="meter" id="m5">
-      <div class="row"><span class="label">Session (5 h)</span><span class="pct">--</span></div>
-      <div class="track"><div class="fill"></div><div class="pace"></div></div>
-      <div class="reset">&nbsp;</div>
-    </div>
-    <div class="meter" id="mw">
-      <div class="row"><span class="label">Week</span><span class="pct">--</span></div>
-      <div class="track"><div class="fill"></div><div class="pace"></div></div>
-      <div class="reset">&nbsp;</div>
-    </div>
-    <div id="mac"></div>
-    <div id="today"></div>
-    <div id="foot">waiting for the Mac</div>
-  </div>
-</div>
-
 <div id="widgets"></div>
-<div id="strip"></div>
+<div id="strip"><div id="ground"></div><canvas id="sky"></canvas><div id="babies"></div></div>
+
+<div id="over"></div>
 
 <section class="page" id="p-chats"><div class="wrap">
   <h2>Chats</h2>
@@ -471,8 +434,6 @@
       <button data-v="on">On</button><button data-v="off">Off</button></div>
     <div class="opt" data-key="gauges"><div class="name">Mac gauges (tap each)</div>
       <button data-g="cpu">CPU</button><button data-g="gpu">GPU</button><button data-g="mem">Memory</button><button data-g="heat">Heat</button><button data-g="swap">Swap</button></div>
-    <div class="opt" data-key="top"><div class="name">Clock and weather at the top</div>
-      <button data-v="on">On</button><button data-v="off">Off</button></div>
   </div>
   <div class="small">Swipe left and right for pages, up for the clock.</div>
 </div></section>
@@ -879,6 +840,33 @@
     if (typeof module !== "undefined") module.exports = api;
     if (typeof Terrarium !== "undefined") Terrarium.grid = api;
   })();
+  // ---------- the strip: keeping the pets inside it ----------
+  // The pure part (where a pet may stand, whether a box is outside) touches no
+  // page, so Node can test it: tests/strip.test.js loads this file.
+  const StripMath = (function () {
+    // v: where a piece of the given size starts. Moved the least that keeps it
+    // between lo and hi; centred when it is bigger than the room.
+    function fit(v, size, lo, hi) {
+      if (hi - lo < size) return lo + (hi - lo - size) / 2;
+      return Math.min(hi - size, Math.max(lo, v));
+    }
+    // Top of a pet standing on the ground: its feet (13/15 down the picture)
+    // on the ground's top edge.
+    function standY(H, ground, petH) { return H - ground - petH * 13 / 15; }
+    // How far a box (x0, y0, x1, y1) sticks out of the bounds (0, 0, W, H):
+    // a list of the sides, empty when it is inside (tol pixels of slack).
+    function outside(r, W, H, tol) {
+      const t = tol || 0, out = [];
+      if (r.x0 < -t) out.push("left " + Math.round(-r.x0));
+      if (r.x1 > W + t) out.push("right " + Math.round(r.x1 - W));
+      if (r.y0 < -t) out.push("top " + Math.round(-r.y0));
+      if (r.y1 > H + t) out.push("bottom " + Math.round(r.y1 - H));
+      return out;
+    }
+    const api = { fit, standY, outside };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
   const key = new URLSearchParams(location.search).get("key") || "";
   // served by the Mac, the manifest needs the key too
   if (key) document.getElementById("manifest").href = "manifest.webmanifest?key=" + encodeURIComponent(key);
@@ -891,7 +879,7 @@
 
   // ---------- settings, kept on this phone only ----------
   const settings = { pet: "pip", style: "pixel", sound: "on", acc: "on", weather: "on", knock: "on",
-                     tools: "on", helpers: "on", gauges: "cpu gpu mem heat swap", top: "on" };
+                     tools: "on", helpers: "on", gauges: "cpu gpu mem heat swap" };
   try { Object.assign(settings, JSON.parse(localStorage.getItem("terrarium-settings") || "{}")); } catch (e) {}
   function saveSettings() {
     try { localStorage.setItem("terrarium-settings", JSON.stringify(settings)); } catch (e) {}
@@ -963,43 +951,23 @@
     return total ? done / total : even;
   }
 
-  function drawMeter(id, w, windowSeconds, withForecast, days) {
-    const el = document.getElementById(id);
-    const pct = el.querySelector(".pct");
-    const fill = el.querySelector(".fill");
-    const pace = el.querySelector(".pace");
-    const reset = el.querySelector(".reset");
-    if (!w) {
-      pct.textContent = "--";
-      fill.style.width = "0";
-      pace.style.display = "none";
-      reset.innerHTML = "&nbsp;";
-      return;
-    }
-    const p = Math.max(0, Math.min(100, w.pct));
-    pct.textContent = Math.round(p) + "%";
-    fill.style.width = p + "%";
+  // What a usage arc shows for a window (w is usage.five_hour or usage.seven_day;
+  // windowSeconds is 5 * 3600 or 7 * 86400; days as in paceShare):
+  // pct (0 to 100), pace (share of the window gone, as a percent, or null with no
+  // reset time), left (seconds to the reset), tone ("green" at or behind pace,
+  // "amber" ahead of it, "red" when full), and eta (when the limit is reached at
+  // the current pace, only asked for with withForecast). Null with no window.
+  function meterFacts(w, windowSeconds, withForecast, days) {
+    if (!w) return null;
+    const pct = Math.max(0, Math.min(100, w.pct));
+    if (!w.resets) return { pct, pace: null, left: null, tone: pct >= 80 ? "amber" : "green", eta: null };
     const now = Date.now() / 1000;
-    if (w.resets) {
-      const left = w.resets - now;
-      const elapsed = 100 * paceShare(w.resets - windowSeconds, w.resets, now, days);
-      pace.style.display = "block";
-      pace.style.left = Math.max(0, Math.min(100, elapsed)) + "%";
-      // green at or behind pace, amber ahead of it, red when full
-      fill.style.background = p >= 100 ? "var(--red)" : p > elapsed + 5 ? "var(--amber)" : "var(--green)";
-      reset.textContent = fmtLeft(left);
-      const eta = withForecast && forecast(w);
-      if (eta) {
-        const s = document.createElement("span");
-        s.className = "soon";
-        s.textContent = " · limit around " + hhmm(eta * 1000);
-        reset.appendChild(s);
-      }
-    } else {
-      pace.style.display = "none";
-      fill.style.background = p >= 80 ? "var(--amber)" : "var(--green)";
-      reset.innerHTML = "&nbsp;";
-    }
+    const elapsed = 100 * paceShare(w.resets - windowSeconds, w.resets, now, days);
+    return {
+      pct, left: w.resets - now, pace: Math.max(0, Math.min(100, elapsed)),
+      tone: pct >= 100 ? "red" : pct > elapsed + 5 ? "amber" : "green",
+      eta: (withForecast && forecast(w)) || null,
+    };
   }
 
   const WEATHER = { clear: "clear", cloudy: "cloudy", fog: "foggy", rain: "rain", drizzle: "drizzle", snow: "snow", storm: "storm" };
@@ -1047,45 +1015,6 @@
 
     updateBabies(lost ? [] : (data && data.chats) || null);
 
-    drawMeter("m5", five, 5 * 3600, true);
-    drawMeter("mw", usage.seven_day, 7 * 86400, false, data && data.workdays);
-
-    const today = [];
-    if (data && data.week) today.push("today " + data.week[6][1] + " prompts");
-    if (data && data.streak > 1) today.push(data.streak + "-day streak");
-    const todayEl = document.getElementById("today");
-    todayEl.textContent = today.join(" · ");
-    // swap: how much sits on disk, and amber while the Mac is moving memory there
-    const m = !lost && data && data.mac;
-    if (m && m.swap != null && gaugeOn("swap")) {
-      const sw = document.createElement("span");
-      sw.className = m.swapping ? "swapping" : "";
-      sw.textContent = "swap " + m.swap + " GB";
-      todayEl.append(today.length ? " · " : "", sw);
-    }
-    drawTop();
-
-    // the Mac's own load and heat
-    drawMac(!lost && data && data.mac);
-
-    const foot = document.getElementById("foot");
-    foot.textContent = "";
-    if (lost) {
-      foot.textContent = lastHeard ? "the Mac is asleep or offline" : "waiting for the Mac";
-      foot.className = "old";
-    } else if (usage.t) {
-      foot.textContent = "usage as of " + hhmm(usage.t * 1000);
-      foot.className = now / 1000 - usage.t > 3600 ? "old" : "";
-    } else {
-      foot.textContent = "no usage yet · send Claude a message";
-      foot.className = "";
-    }
-    if (!soundOn && settings.sound === "on") {
-      const t = document.createElement("span");
-      t.className = "tap";
-      t.textContent = " · tap for sound";
-      foot.appendChild(t);
-    }
     if (page === "chats") drawChats();
     if (page === "history") drawHistory();
     if (page === "clock") drawClock();
@@ -1129,18 +1058,14 @@
     return cls.join(" ");
   }
 
-  function captionFor(b, chat, many) {
-    const mood = b.mood;
-    let text = captions[mood] || mood;
-    if (chat && chat.since && (mood === "working" || mood === "needs")) {
-      text += " " + fmtMinutes(Date.now() / 1000 - chat.since);
-    }
-    const project = chat && chat.project;
-    if (chat && chat.title) return { project: shortName(chat.title), text };
-    return { project: project && (many || mood === "needs") ? project : "", text };
+  // The words on a baby's name tag: the chat's name, else its project, else how it is.
+  function tagFor(b, chat) {
+    if (chat && chat.title) return shortName(chat.title);
+    if (chat && chat.project) return chat.project;
+    return captions[b.mood] || b.mood;
   }
 
-  // ---------- the Mac's load and heat ----------
+  // ---------- the Mac's load and heat (the gauges the Mac widget will draw) ----------
   function addSvg(parent, tag, attrs) {
     return parent.appendChild(svgEl(tag, attrs));
   }
@@ -1197,27 +1122,6 @@
   }
 
   function gaugeOn(g) { return settings.gauges.split(" ").includes(g); }
-  let macDials = null;
-  function drawMac(m) {
-    const mac = document.getElementById("mac");
-    if (!m) {
-      mac.textContent = "";
-      macDials = null;
-      return;
-    }
-    if (!macDials) {
-      macDials = { cpu: makeGauge("CPU"), gpu: makeGauge("GPU"), mem: makeGauge("memory"), heat: makeHeat() };
-      mac.append(macDials.cpu, macDials.gpu, macDials.mem, macDials.heat);
-    }
-    // a gauge shows when it is switched on in Looks and the Mac sent it
-    const shown = (g, v) => { macDials[g].style.display = gaugeOn(g) && v != null ? "" : "none"; return gaugeOn(g) && v != null; };
-    if (shown("cpu", m.cpu)) macDials.cpu.show(m.cpu);
-    if (shown("gpu", m.gpu)) macDials.gpu.show(m.gpu);
-    // memory is often 80-90% full and fine; the colour says when it is not
-    if (shown("mem", m.mem)) macDials.mem.show(m.mem, ["var(--green)", "var(--amber)", "var(--red)"][m.squeeze || 0]);
-    if (shown("heat", m.heat)) macDials.heat.show(m.heat);
-    mac.style.display = settings.gauges.trim() ? "" : "none";
-  }
 
   // the chat's name, cut to its first few words when it is long
   function shortName(title) {
@@ -1285,46 +1189,29 @@
   keepAwake();
 
   // ---------- where things may go ----------
-  const stage = document.getElementById("stage");
-  const panel = document.getElementById("usage");
+  const strip = document.getElementById("strip");
+  const groundEl = document.getElementById("ground");
   const babiesEl = document.getElementById("babies");
   const tpl = document.getElementById("tpl");
   const safeEl = document.getElementById("safe");
-  const SWAP_EVERY = 8 * 60000;
-  const DRIFT_EVERY = 3 * 60000;   // text drifts a little against burn-in,
-  const DRIFT_MS = 150000;         // slowly enough that you barely see it move    // the babies and the panel trade halves
-  let side = Math.random() < .5 ? 0 : 1;   // which half the babies are in
-  let lastSwap = Date.now();
-  let nextClose = Date.now() + 45000;      // first close-up soon, then every few minutes
-  let closeBusy = false;                   // one close-up (or knock) at a time
+  const DRIFT_EVERY = 3 * 60000;   // a page's text drifts a little against burn-in,
+  const DRIFT_MS = 150000;         // slowly enough that you barely see it move
+  let knockBusy = false;           // one knock at a time
 
   function insets() {
     const s = getComputedStyle(safeEl);
     return { t: parseFloat(s.paddingTop) || 0, r: parseFloat(s.paddingRight) || 0,
              b: parseFloat(s.paddingBottom) || 0, l: parseFloat(s.paddingLeft) || 0 };
   }
+  // the whole screen, for the other pages
   function geo() {
     const W = innerWidth, H = innerHeight;
-    return { W, H, portrait: H > W, m: Math.min(W, H) * .04, safe: insets(),
-             uw: panel.offsetWidth, uh: panel.offsetHeight };
+    return { W, H, portrait: H > W, m: Math.min(W, H) * .04, safe: insets() };
   }
-  // one half of the safe part of the screen
-  function half(g, which) {
-    const s = g.safe;
-    const x0 = s.l, x1 = g.W - s.r, y0 = s.t, y1 = g.H - s.b;
-    // the top of the screen starts below the clock line, so nothing covers it
-    const top = Math.max(y0, clockBottom());
-    if (g.portrait) {
-      const mid = (y0 + y1) / 2;
-      return { x0, x1, y0: which ? mid : top, y1: which ? y1 : mid };
-    }
-    const mid = (x0 + x1) / 2;
-    return { x0: which ? mid : x0, x1: which ? x1 : mid, y0: top, y1 };
-  }
-  // the bottom of the clock line (it drifts up to 12px down), or 0 when it is off
-  function clockBottom() {
-    const t = document.getElementById("top");
-    return t.textContent ? t.offsetTop + t.offsetHeight + 12 : 0;
+  // the strip, where the babies live: its size in pixels, the height of the
+  // ground in it, and the room kept free along its sides
+  function stripGeo() {
+    return { W: strip.clientWidth, H: strip.clientHeight, ground: groundEl.offsetHeight, m: 8 };
   }
   // a random top-left corner that keeps a w x h box inside the zone
   function spotIn(z, w, h, m, top) {
@@ -1344,22 +1231,6 @@
     return turn(a, b, c) !== turn(a, b, d) && turn(c, d, a) !== turn(c, d, b);
   }
   function speed() { const g = geo(); return Math.max(g.W, g.H) * .07; }  // pixels a second
-  function placePanel(ms) {
-    const g = geo();
-    const z = half(g, 1 - side);
-    // on a small screen the panel can be bigger than its half: shrink it to fit
-    const k = Math.min(1, (z.x1 - z.x0 - 2 * g.m) / g.uw, (z.y1 - z.y0 - 2 * g.m) / g.uh);
-    const p = spotIn(z, g.uw * k, g.uh * k, g.m, 0);
-    panel.style.transition = (ms ? "transform " + ms + "ms ease-in-out, " : "") + "opacity 1s";
-    panel.style.transform = "translate(" + p.x + "px," + p.y + "px) scale(" + k + ")";
-  }
-  // the panel grows when new lines arrive (the Mac gauges): find it a place again
-  let panelH = 0;
-  new ResizeObserver(() => {
-    if (Math.abs(panel.offsetHeight - panelH) < 2) return;
-    panelH = panel.offsetHeight;
-    if (!closeBusy) placePanel(1200);
-  }).observe(panel);
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
   // ---------- one baby ----------
@@ -1371,11 +1242,11 @@
       this.el = tpl.content.firstElementChild.cloneNode(true);
       this.pet = this.el.querySelector(".pet");
       this.el.baby = this;
+      this.el.classList.add("away");   // not in the strip until life() puts him there
       this.c = 0;
       this.mood = "sleep";
       this.chat = null;
       this.pos = { x: 0, y: 0 };
-      this.side = side;
       this.v = 0;             // goes up whenever he should stop what he is doing
       this.tv = 0;
       this.wakeUp = null;
@@ -1427,19 +1298,24 @@
       const s = this.size(), e = this.extra();
       return { x0: p.x - e, x1: p.x + s.w + e, y0: p.y, y1: p.y + s.h, cx: p.x + s.w / 2, cy: p.y + s.h / 2 };
     }
-    // a free spot in his half, as far as possible from the other babies
+    // the top of him standing on the ground, with his feet on its line
+    standY() { const g = stripGeo(); return StripMath.standY(g.H, g.ground, this.pet.offsetHeight); }
+    // p moved the least that keeps him and his name tag inside the strip, and
+    // no higher than the top of it nor lower than the ground
+    inside(p) {
+      const g = stripGeo(), e = this.extra(), w = this.pet.offsetWidth;
+      const x = StripMath.fit(p.x - e, w + 2 * e, g.m, g.W - g.m) + e;
+      return { x, y: Math.min(this.standY(), Math.max(g.m, p.y)) };
+    }
+    // a free spot along the ground, as far as possible from the other babies
     spot() {
-      const g = geo(), s = this.size();
-      // a long caption sticks out on both sides; keep it inside the safe area too
-      const extra = this.extra();
-      const z = half(g, side);
-      z.x0 += extra;
-      z.x1 -= extra;
-      // the spot whose box (pet and caption) covers the others' boxes least,
+      const g = stripGeo(), s = this.size(), extra = this.extra(), y = this.standY();
+      const lo = g.m + extra, hi = Math.max(lo, g.W - g.m - extra - s.w);
+      // the spot whose box (pet and name tag) covers the others' boxes least,
       // and among free ones the one furthest from them
       let best = null, bestOver = Infinity, bestCost = Infinity, bestGap = -1;
       for (let i = 0; i < 120; i++) {
-        const p = spotIn(z, s.w, s.h, g.m, s.pw * .3);
+        const p = { x: lo + Math.random() * (hi - lo), y };
         const { over, gap } = this.crowd(p);
         const cost = over + this.pathCost(p);
         if (cost < bestCost - 1 || (Math.abs(cost - bestCost) <= 1 && gap > bestGap)) { bestCost = cost; bestOver = over; bestGap = gap; best = p; }
@@ -1468,10 +1344,10 @@
       return cost;
     }
     // how much of the others he would cover standing at p, plus how far
-    // past the screen edge his caption would go, and the nearest one's distance
+    // past the strip's edge his name tag would go, and the nearest one's distance
     // (pad 0: only what really covers, without the room kept around each)
     crowd(p, pad) {
-      const a = this.box(p), g = geo(), mine = this.parts(p, pad);
+      const a = this.box(p), g = stripGeo(), mine = this.parts(p, pad);
       let over = 0, gap = Infinity;
       babies.forEach((o) => {
         if (o === this || o.gone) return;
@@ -1482,7 +1358,7 @@
         }));
         gap = Math.min(gap, Math.hypot(a.cx - b.cx, a.cy - b.cy));
       });
-      over += (Math.max(0, g.safe.l - a.x0) + Math.max(0, a.x1 - (g.W - g.safe.r))) * (a.y1 - a.y0) * 4;
+      over += (Math.max(0, -a.x0) + Math.max(0, a.x1 - g.W)) * (a.y1 - a.y0) * 4;
       return { over, gap };
     }
     set(x, y, s, ms, ease) {
@@ -1490,6 +1366,7 @@
       this.el.style.transform = "translate(" + x + "px," + y + "px) scale(" + s + ")";
     }
     async walkTo(p, pxPerSecond, legs) {
+      p = this.inside(p);
       const dist = Math.hypot(p.x - this.pos.x, p.y - this.pos.y);
       if (dist < 2) return;
       const ms = dist / pxPerSecond * 1000;
@@ -1518,23 +1395,39 @@
       this.el.classList.remove("faceL", "faceR");
     }
 
-    // He walks to the middle, then up to the screen until he fills it, looks
-    // at you, glances around, and walks back.
+    // Double-tap: he leaves the strip, walks to the middle of the screen, then
+    // up to it until he fills it, looks at you, glances around, and walks back
+    // to the same spot in the strip. He crosses to a layer over the widgets
+    // for it (the strip clips what is in it).
     async closeUp() {
-      closeBusy = true;
+      knockBusy = true;
       this.tv = this.v;
-      const el = this.el;
-      const g = geo();
+      const el = this.el, home = { x: this.pos.x, y: this.pos.y };
       const pw = this.pet.offsetWidth;
+      const at = strip.getBoundingClientRect();
+      const ox = at.left + strip.clientLeft, oy = at.top + strip.clientTop;
+      el.classList.add("close", "knocking");
+      el.style.setProperty("--pet", pw + "px");
+      this.minis.style.opacity = 0;
+      document.getElementById("over").appendChild(el);
+      this.set(home.x + ox, home.y + oy, 1, 0);
+      // the same moves as in the strip, on the screen's own coordinates
+      const go = async (p, pace) => {
+        const from = new DOMMatrix(getComputedStyle(el).transform);
+        const ms = Math.hypot(p.x - from.e, p.y - from.f) / pace * 1000;
+        el.classList.toggle("faceL", p.x < from.e - 1);
+        el.classList.toggle("faceR", p.x > from.e + 1);
+        el.classList.add("walking");
+        this.set(p.x, p.y, 1, ms, "linear");
+        await pause(ms);
+        el.classList.remove("walking", "faceL", "faceR");
+      };
+      const g = geo();
       // the point between his eyes, inside the walker (see the svg viewBox)
       const cx = pw * .5, cy = pw * 7 / 18;
       // he stops with that point in the middle of the screen
       const mid = { x: g.W / 2 - cx, y: g.H / 2 - cy };
-      el.classList.add("close");
-      stage.classList.add("close");          // the text fades while he comes over
-      await this.walkTo(mid, speed() * 1.5);
-      this.pos = mid;
-      this.set(mid.x, mid.y, 1, 0);
+      await go(mid, speed() * 1.5);
       await pause(700);
 
       // How big one of his pixels gets: enough for his body to cover the whole
@@ -1563,12 +1456,19 @@
       this.pet.style.width = "";
       this.set(mid.x, mid.y, 1, 0);
       el.classList.remove("walking");
+      // back to the same spot in the strip (as it is now: the screen may have turned)
+      const now = strip.getBoundingClientRect();
+      const back = this.inside(home);
+      await go({ x: back.x + now.left + strip.clientLeft, y: back.y + now.top + strip.clientTop }, speed());
+      babiesEl.appendChild(el);
+      el.style.removeProperty("--pet");
+      el.classList.remove("close", "knocking");
+      this.pos = back;
+      this.set(back.x, back.y, 1, 0);
+      this.minis.style.opacity = "";
+      this.keepMinis();
       this.tv = this.v;
-      await this.walkTo(this.spot(), speed());   // back to his half, then the text returns
-      el.classList.remove("close");
-      stage.classList.remove("close");
-      closeBusy = false;
-      nextClose = Date.now() + (4 + Math.random() * 5) * 60000;
+      knockBusy = false;
     }
 
     // size him from a to b times his width over ms, keeping the point
@@ -1588,41 +1488,36 @@
       });
     }
 
-    async react(kind) {
-      if (kind === "close") { if (!closeBusy) await this.closeUp(); return; }
+    // a little show; want names one (a tap leaves the pick to him)
+    async react(want) {
+      if (want === "close") { if (!knockBusy) await this.closeUp(); return; }
       const kinds = this.mood === "sleep" ? ["wake"] : ["jump", "spin", "wave", "love", "giggle"];
       let k = kinds[Math.floor(Math.random() * kinds.length)];
       if (k === this.lastReaction && kinds.length > 1) k = kinds[(kinds.indexOf(k) + 1) % kinds.length];
+      if (kinds.includes(want)) k = want;
       this.lastReaction = k;
       this.el.classList.add("r-" + k);
       await pause(1600);
       this.el.classList.remove("r-" + k);
     }
 
-    // Break time: he comes to the glass and knocks, with no words. A tap
-    // tells him you are taking a break, and he stretches with you.
+    // Break time: he comes to the middle of the strip and knocks on the glass,
+    // with no words. A tap tells him you are taking a break, and he stretches
+    // with you.
     async knock() {
-      closeBusy = true;
+      knockBusy = true;
       knocking = this;
       breakAcked = false;
       this.tv = this.v;
-      const el = this.el, g = geo();
-      const pw = this.pet.offsetWidth;
-      const cx = pw * .5, cy = pw * 7 / 18;
-      const mid = { x: g.W / 2 - cx, y: g.H * .5 - cy };
-      el.classList.add("close");
-      stage.classList.add("close");
-      await this.walkTo(mid, speed() * 1.5);
-      this.pos = mid;
-      el.style.transformOrigin = cx + "px " + cy + "px";
-      const S = Math.min(2.2, g.W * .7 / pw, g.H * .6 / pw);
-      this.set(mid.x, mid.y, S, 1600, "ease-in-out");
-      await pause(1700);
+      const el = this.el, pw = this.pet.offsetWidth;
+      el.classList.add("knocking");
+      await this.walkTo({ x: (stripGeo().W - pw) / 2, y: this.standY() }, speed() * 1.5);
+      await pause(500);
       for (let round = 0; round < 6 && !breakAcked; round++) {
         for (let i = 0; i < 3 && !breakAcked; i++) {
           el.classList.add("knockhit");
           const r = el.querySelector(".armR").getBoundingClientRect();
-          ring(r.left + r.width / 2, r.top + r.height / 2, pw * S * .35);
+          ring(r.left + r.width / 2, r.top + r.height / 2, pw * .6);
           if (i === 0) knockSound();
           await pause(170);
           el.classList.remove("knockhit");
@@ -1640,14 +1535,10 @@
         snoozeUntil = Date.now() + 10 * 60000;
       }
       knocking = null;
-      this.set(mid.x, mid.y, 1, 1400, "ease-in-out");
-      await pause(1500);
-      el.style.transformOrigin = "";
       this.tv = this.v;
       await this.walkTo(this.spot(), speed());
-      el.classList.remove("close");
-      stage.classList.remove("close");
-      closeBusy = false;
+      el.classList.remove("knocking");
+      knockBusy = false;
     }
 
     async tick() {
@@ -1655,7 +1546,7 @@
       if (this.held || this.petting) { await this.nap(1000); return; }
       if (this.tapped) { const k = this.tapped; this.tapped = null; await this.react(k); return; }
       if (this.resettle) {
-        // the babies changed size or his caption grew: move if he is in the way
+        // the crowd changed or his name tag grew: move if he is in the way
         this.resettle = false;
         const now = this.crowd(this.pos).over;
         if (now > 1) {
@@ -1667,6 +1558,7 @@
         // back from pushing the clock away (or walking in with him)
         this.comeBack = false;
         await this.walkTo(this.spot(), speed() * 1.5, true);
+        this.el.classList.remove("away");
         this.returning = false;
         return;
       }
@@ -1674,17 +1566,9 @@
       const night = isNight();
       if (mood !== "needs") this.greeted = false;
 
-      if (this.side !== side) {
-        // the halves swapped: walk over
-        this.side = side;
-        this.crossing = true;
-        await this.walkTo(this.spot(), mood === "sleep" ? speed() / 2 : speed(), true);
-        this.crossing = false;
-        return;
-      }
       if (this.main && breakDue()) { await this.knock(); return; }
       if (mood === "needs") {
-        if (!this.greeted && !night && !closeBusy && page === "home") { this.greeted = true; await this.closeUp(); return; }
+        if (!this.greeted && !night && !knockBusy && page === "home") { this.greeted = true; await this.react("wave"); return; }
         await this.nap(1000);
         return;
       }
@@ -1702,7 +1586,6 @@
         return;
       }
       // hanging out
-      if (this.main && !night && !closeBusy && page === "home" && Date.now() > nextClose) { await this.closeUp(); return; }
       await this.walkTo(this.spot(), night ? speed() / 3 : speed());
       if (Math.random() < .6) await this.lookAround();
       await this.nap((night ? 20000 : 4000) + Math.random() * 12000);
@@ -1712,18 +1595,20 @@
       this.pos = this.spot();
       if (Date.now() - loadedAt < 3000 || this.gone) {
         this.set(this.pos.x, this.pos.y, 1, 0);
+        this.el.classList.remove("away");
       } else {
-        // a new chat's baby walks in from the nearest side of the screen
-        const g = geo(), w = this.size().w + 2 * this.extra(), to = this.pos;
+        // a new chat's baby walks in from the nearest side of the strip (off its
+        // edge, where the strip's overflow hides him, until he is in)
+        const g = stripGeo(), w = this.size().w + 2 * this.extra(), to = this.pos;
         const x = to.x + w / 2 < g.W / 2 ? -w - 20 : g.W + 20;
         this.set(x, to.y, 1, 0);
         this.el.getBoundingClientRect();
         const ms = Math.abs(to.x - x) / (speed() * 1.3) * 1000;
-        this.el.classList.add("walking", to.x < x ? "faceL" : "faceR");
+        this.el.classList.add("away", "walking", to.x < x ? "faceL" : "faceR");
         this.set(to.x, to.y, 1, ms, "linear");
         this.keepMinis();
         await pause(ms);
-        this.el.classList.remove("walking", "faceL", "faceR");
+        this.el.classList.remove("away", "walking", "faceL", "faceR");
       }
       while (!this.gone) {
         try { await this.tick(); } catch (e) { await pause(1000); }
@@ -1747,9 +1632,9 @@
         // start beside him, where he is right now
         const here = new DOMMatrix(getComputedStyle(this.el).transform);
         const pw = this.pet.offsetWidth, ph = this.pet.offsetHeight;
-        m.style.width = pw * .3 + "px";
-        moveMini(m, here.e + this.pet.offsetLeft + (i % 2 ? .78 : -.08) * pw,
-                 miniY(m, here.f + this.pet.offsetTop, ph, 0), 0);
+        const at = miniIn(m, here.e + this.pet.offsetLeft + (i % 2 ? .78 : -.08) * pw,
+                          miniY(m, here.f + this.pet.offsetTop, ph, 0));
+        moveMini(m, at.x, at.y, 0);
         m.next = setTimeout(() => wander(m), 300 + i * 400);
       }
       while (live().length > n) {
@@ -1765,18 +1650,18 @@
         m.next = setTimeout(() => wander(m), 150 + Math.random() * 900);
       });
     }
-    // a closed chat's baby walks off the nearest side of the screen
+    // a closed chat's baby walks off the nearest side of the strip
     async remove() {
       this.gone = true;
       this.setMinis(0);
       this.poke();
       await pause(60);   // let his current walk stop first
-      const g = geo(), w = this.size().w + 2 * this.extra();
+      const g = stripGeo(), w = this.size().w + 2 * this.extra();
       const m = new DOMMatrix(getComputedStyle(this.el).transform);
       const x = m.e + w / 2 < g.W / 2 ? -w - 20 : g.W + 20;
       const ms = Math.abs(x - m.e) / (speed() * 1.5) * 1000;
       this.el.classList.remove("faceL", "faceR");
-      this.el.classList.add("walking", x < m.e ? "faceL" : "faceR");
+      this.el.classList.add("away", "walking", x < m.e ? "faceL" : "faceR");
       this.set(x, m.f, m.a, ms, "linear");
       await pause(ms + 100);
       this.el.remove();
@@ -1798,6 +1683,11 @@
     m.style.transform = "translate(" + x + "px," + y + "px)";
     return sec;
   }
+  // a helper's top-left corner, moved the least that keeps it inside the strip
+  function miniIn(m, x, y) {
+    const g = stripGeo();
+    return { x: StripMath.fit(x, m.offsetWidth, 4, g.W - 4), y: StripMath.fit(y, m.offsetHeight, 4, g.H - 4) };
+  }
   // a helper's feet on the same line as its parent's (feet at y 10 in both
   // pictures), give or take a little, so it never stands on the name below
   function miniY(m, oy, ph, jitter) {
@@ -1807,9 +1697,8 @@
   function wander(m) {
     clearTimeout(m.next);
     if (!m.isConnected || m.classList.contains("bye")) return;
-    const b = m.baby, g = geo(), s = g.safe;
+    const b = m.baby;
     const pw = b.pet.offsetWidth, ph = b.pet.offsetHeight;
-    m.style.width = pw * .3 + "px";
     const ox = b.pos.x + b.pet.offsetLeft, oy = b.pos.y + b.pet.offsetTop;
     // a few spots around him; take the one clear of the other babies and
     // their helpers (a bump now and then is fine, so close calls still count)
@@ -1818,9 +1707,8 @@
     for (let i = 0; i < 8 && least > 0; i++) {
       let cx = ox + (-.55 + Math.random() * 1.35) * pw;
       let cy = miniY(m, oy, ph, (-.1 + Math.random() * .13) * ph);
-      // stay fully on the screen
-      cx = Math.min(Math.max(cx, s.l + 4), g.W - s.r - mw - 4);
-      cy = Math.min(Math.max(cy, s.t + 4), g.H - s.b - mh - 4);
+      // stay fully in the strip
+      ({ x: cx, y: cy } = miniIn(m, cx, cy));
       const r = { x0: cx, x1: cx + mw, y0: cy, y1: cy + mh };
       let over = 0;
       const add = (q, k) => { over += k * Math.max(0, Math.min(r.x1, q.x1) - Math.max(r.x0, q.x0)) * Math.max(0, Math.min(r.y1, q.y1) - Math.max(r.y0, q.y0)); };
@@ -1835,10 +1723,10 @@
     const sec = moveMini(m, x, y, m.pace * (far ? 1.4 : 1));
     m.next = setTimeout(() => wander(m), sec * 1000 + 2500 + Math.random() * 5000);
   }
-  // a finished helper walks off the nearest side of the screen
+  // a finished helper walks off the nearest side of the strip
   function miniLeaves(m) {
     clearTimeout(m.next);
-    const now = miniAt(m), W = innerWidth, w = m.offsetWidth;
+    const now = miniAt(m), W = strip.clientWidth, w = m.offsetWidth;
     const to = now.x + w / 2 < W / 2 ? -w - 10 : W + 10;
     const sec = Math.max(1, Math.abs(to - now.x) / (speed() * 1.2));
     m.classList.toggle("faceL", to < now.x);
@@ -2044,38 +1932,15 @@
     return true;
   }
 
-  // fitK shrinks them further when the screen is too small for them all
-  // (moved tells whether they have had a go at moving apart since the last size change)
-  let stageK = null, fitK = 1, moved = false, settleTimer = null;
-  function setStageK(k) {
-    stageK = k;
-    stage.style.setProperty("--k", k * fitK);
-    moved = false;
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(settle, 1700);   // after the size change has finished
-  }
-  // every baby checks he isn't standing on another one's caption, or off the edge.
-  // If one still covers someone after they have moved apart, and has nowhere
-  // better to go, they all get a little smaller.
+  // Every baby checks he isn't standing on another one's name tag; if he is and
+  // has a better place, he moves. Called when the crowd changes, and now and then.
+  let settleTimer = null, lastCount = 0;
   function settle() {
-    if (closeBusy || page !== "home") return;
-    const here = babies.filter((b) => !b.gone);
-    const still = here.filter((b) => !b.held && !b.el.classList.contains("walking"));
-    if (moved && fitK > .65 && still.length > 1 && still.length === here.length &&
-        still.some((b) => b.crowd(b.pos, 0).over > 150 && b.crowd(b.spot(), 0).over > 150)) {
-      fitK = Math.max(.65, fitK * .82);
-      setStageK(stageK);
-      return;
-    }
-    still.forEach((b) => { b.resettle = true; b.poke(); });
-    if (!moved) {
-      // look again once they have walked
-      moved = true;
-      clearTimeout(settleTimer);
-      settleTimer = setTimeout(settle, 6000);
-    }
+    if (knockBusy || page !== "home") return;
+    babies.filter((b) => !b.gone && !b.held && !b.el.classList.contains("walking"))
+      .forEach((b) => { b.resettle = true; b.poke(); });
   }
-  setInterval(settle, 15000);   // captions grow ("working 9m" becomes "working 10m")
+  setInterval(settle, 15000);   // a new name tag can be wider than the last
   function updateBabies(chats) {
     const shown = chats ? chats.filter(onScreen) : [];
     const list = shown.length ? shown : [null];
@@ -2090,9 +1955,11 @@
       if (!keep.has(babies[i].c)) babies.splice(i, 1)[0].remove();
     }
     while (babies.length > list.length) babies.pop().remove();
-    const k = [1, 1, .78, .66, .58, .52, .48][list.length] || .48;
-    if (k !== stageK) { fitK = 1; setStageK(k); }
-    const many = list.length > 1;
+    if (list.length !== lastCount) {
+      lastCount = list.length;
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(settle, 1700);   // once the new one has walked in
+    }
     // each chat keeps the baby it already had; new chats take the free ones
     const pairs = babies.map((b) => list.find((chat) => chat && b.chat && chat.c === b.chat.c));
     const free = list.filter((chat) => !pairs.includes(chat));
@@ -2112,20 +1979,35 @@
       const cls = "pet " + kindClass() + " " + looksFor(b, chat);
       if (b.pet.className !== cls) b.pet.className = cls;
       b.el.querySelector(".bubble").textContent = mood === "done" ? "✓" : mood === "failed" ? "?" : "!";
-      const cap = captionFor(b, chat, many);
-      const capEl = b.el.querySelector(".caption");
-      capEl.textContent = "";
-      if (cap.project) {
-        const p = document.createElement("b");
-        p.textContent = cap.project;
-        capEl.appendChild(p);
-        capEl.appendChild(document.createTextNode(" · "));
-      }
-      capEl.appendChild(document.createTextNode(cap.text));
+      b.el.querySelector(".caption").textContent = tagFor(b, chat);
       b.setMinis(settings.helpers === "on" && chat && chat.mood === "working" ? chat.agents || 0 : 0);
     });
   }
 
+
+  // For checking only, nothing in the page calls it (run strayPets() in the
+  // console): the babies (and what they wear and hold), name tags, speech marks and helpers that are not
+  // inside the strip, [] when all is well. One walking in or out, or in the close-up, is skipped.
+  function strayPets() {
+    const g = stripGeo(), at = strip.getBoundingClientRect();
+    const ox = at.left + strip.clientLeft, oy = at.top + strip.clientTop;
+    const out = [];
+    const test = (what, el) => {
+      const r = el.getBoundingClientRect();
+      const sides = StripMath.outside({ x0: r.left - ox, y0: r.top - oy, x1: r.right - ox, y1: r.bottom - oy }, g.W, g.H, 1);
+      if (sides.length) out.push(what + ": " + sides.join(", "));
+    };
+    babies.forEach((b, i) => {
+      if (b.gone || b.el.classList.contains("away") || b.el.classList.contains("close")) return;
+      test("pet " + i, b.pet);
+      test("art " + i, b.pet.querySelector(".baby"));    // with his hat, what he holds, his arms
+      b.el.querySelectorAll(".zzz").forEach((x) => { if (+getComputedStyle(x).opacity > .1) test("zzz " + i, x); });
+      test("tag " + i, b.el.querySelector(".caption"));
+      b.el.querySelectorAll(".bubble, .heart, .hp").forEach((x) => { if (+getComputedStyle(x).opacity > .1) test("mark " + i, x); });
+      b.minis.querySelectorAll(".mini:not(.bye)").forEach((m, j) => test("helper " + i + "." + j, m));
+    });
+    return out;
+  }
   // ---------- the break knock ----------
   let knocking = null;
   let breakAcked = false;
@@ -2134,7 +2016,7 @@
   try { lastAck = Number(localStorage.getItem("terrarium-break")) || 0; } catch (e) {}
   const BREAK_AFTER = 50 * 60000;
   function breakDue() {
-    if (settings.knock !== "on" || !data || lostMac() || !data.active || closeBusy) return false;
+    if (settings.knock !== "on" || !data || lostMac() || !data.active || knockBusy) return false;
     if (isNight() || page !== "home" || Date.now() < snoozeUntil) return false;
     const now = Date.now();
     const start = data.active.start * 1000, last = data.active.last * 1000;
@@ -2144,10 +2026,12 @@
   function ring(x, y, size) {
     const r = document.createElement("div");
     r.className = "ring";
-    r.style.left = x - size / 2 + "px";
-    r.style.top = y - size / 2 + "px";
+    // x and y are on the screen; the ring lives in the strip, which clips it
+    const at = strip.getBoundingClientRect();
+    r.style.left = x - at.left - strip.clientLeft - size / 2 + "px";
+    r.style.top = y - at.top - strip.clientTop - size / 2 + "px";
     r.style.width = r.style.height = size + "px";
-    document.body.appendChild(r);
+    strip.appendChild(r);
     setTimeout(() => r.remove(), 800);
   }
 
@@ -2157,18 +2041,19 @@
   let stars = [], drops = [], clouds = [], confetti = [], flash = 0, nextFlash = 0, shooting = null;
   function sizeSky() {
     const r = Math.min(devicePixelRatio || 1, 2);
-    sky.width = innerWidth * r;
-    sky.height = innerHeight * r;
+    const W = strip.clientWidth, H = strip.clientHeight;
+    sky.width = W * r;
+    sky.height = H * r;
     ctx.setTransform(r, 0, 0, r, 0, 0);
     stars = [];
-    for (let i = 0; i < 80; i++) stars.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+    for (let i = 0, n = Math.round(W * H / 6000); i < n; i++) stars.push({ x: Math.random() * W, y: Math.random() * H,
       r: Math.random() * 1.1 + .3, p: Math.random() * 6.28 });
   }
   function cheer() {
     cheerSound();
     babies.forEach((b) => { b.el.classList.add("r-jump"); setTimeout(() => b.el.classList.remove("r-jump"), 1300); });
     const colors = [kind().color, "#6fbf73", "#7fb6e8", "#f2c14e", "#c98fd9"];
-    for (let i = 0; i < 90; i++) confetti.push({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * .5,
+    for (let i = 0; i < 90; i++) confetti.push({ x: Math.random() * strip.clientWidth, y: -20 - Math.random() * strip.clientHeight * .5,
       vx: (Math.random() - .5) * 40, vy: 80 + Math.random() * 120, a: Math.random() * 6, c: colors[i % colors.length] });
   }
   // A small pixel moon in tonight's real phase. It crosses the top of the
@@ -2182,12 +2067,10 @@
     const d = new Date();
     const hours = (d.getHours() + 1) % 24 + d.getMinutes() / 60;   // 23:00 is 0
     const along = Math.min(1, hours / 8);
-    const R = Math.max(7, Math.min(W, H) * .03);
-    // it stays over the babies' half, away from the usage text, and glides
-    // over when the halves swap
-    const z = half(geo(), side);
-    const tx = z.x1 - R * 2 - (z.x1 - z.x0 - R * 4) * along;
-    const ty = z.y0 + R * 1.5 + R * Math.sin(Math.PI * along);
+    const R = Math.max(7, H * .06);
+    // it crosses the top of the strip
+    const tx = W - R * 2 - (W - R * 4) * along;
+    const ty = R * 1.5 + R * Math.sin(Math.PI * along);
     if (!moonAt) moonAt = { x: tx, y: ty };
     moonAt.x += (tx - moonAt.x) * .02;
     moonAt.y += (ty - moonAt.y) * .02;
@@ -2219,7 +2102,7 @@
     if (t - lastFrame < 40) return;      // about 25 frames a second is plenty
     const dt = Math.min(.1, (t - lastFrame) / 1000);
     lastFrame = t;
-    const W = innerWidth, H = innerHeight;
+    const W = strip.clientWidth, H = strip.clientHeight;
     const onHome = page === "home";
     const night = isNight() && onHome;
     const wx = settings.weather === "on" && onHome ? weatherNow() : null;
@@ -2253,7 +2136,9 @@
       drawMoon(W, H);
     }
 
-    const want = kind === "rain" || kind === "storm" ? 70 : kind === "drizzle" ? 25 : kind === "snow" ? 55 : 0;
+    // the counts are for a whole screen; the strip is a slice of one
+    const dens = Math.max(.3, W * H / 967600);
+    const want = Math.round(dens * (kind === "rain" || kind === "storm" ? 70 : kind === "drizzle" ? 25 : kind === "snow" ? 55 : 0));
     while (drops.length < want) drops.push({ x: Math.random() * W, y: Math.random() * H, s: .6 + Math.random() * .6, p: Math.random() * 6 });
     if (drops.length > want) drops.length = want;
     if (kind === "snow") {
@@ -2279,7 +2164,7 @@
       if (flash > 0) { ctx.fillStyle = "rgba(220,225,255," + flash + ")"; ctx.fillRect(0, 0, W, H); flash -= dt * .5; }
     }
     if (kind === "cloudy" || kind === "fog" || kind === "storm") {
-      if (!clouds.length) for (let i = 0; i < 3; i++) clouds.push({ x: Math.random() * W, y: H * (.05 + Math.random() * .3), w: W * (.25 + Math.random() * .2) });
+      if (!clouds.length) for (let i = 0; i < 3; i++) clouds.push({ x: Math.random() * W, y: H * (.05 + Math.random() * .3), w: Math.min(W * (.25 + Math.random() * .2), H * (1 + Math.random() * .6)) });
       ctx.fillStyle = kind === "fog" ? "rgba(150,150,160," + .08 + ")" : "rgba(120,120,135," + .12 + ")";
       for (const c of clouds) {
         c.x += 6 * dt;
@@ -2351,14 +2236,15 @@
   }
   async function pushClock() {
     if (page !== "clock" || !babies[0]) return;
-    if (closeBusy) { clockTimer = setTimeout(pushClock, 3000); return; }
+    if (knockBusy) { clockTimer = setTimeout(pushClock, 3000); return; }
     const section = document.getElementById("p-clock");
     const wrap = section.querySelector(".wrap");
     const g = geo();
     // a copy of the main baby, walking in from the left
     const b = document.createElement("div");
     b.className = "walker pusher walking faceR";
-    b.style.setProperty("--k", .6);  // small next to the big clock
+    // small next to the big clock
+    b.style.setProperty("--pet", (g.portrait ? Math.min(g.W * .52, g.H * .24) : Math.min(g.W * .28, g.H * .42)) * .6 + "px");
     const pet = babies[0].pet.cloneNode(true);
     pet.querySelectorAll(".bubble, .heart, .minis, .caption").forEach((x) => x.remove());
     b.appendChild(pet);
@@ -2398,37 +2284,23 @@
     if (pushing !== me) return;
     const back = clockBack === "clock" ? "home" : clockBack;
     if (back !== "home") { showPage(back); return; }
-    comeHome(endX, y);
+    comeHome();
   }
-  // The copy hands over to the real baby, standing on the same spot. He walks
-  // back to his place, the others walk in from the edges, and the text fades in.
-  function comeHome(x, y) {
-    const g = geo();
-    panel.style.transition = "none";   // hidden at once, it fades in later
-    panel.style.opacity = 0;
+  // The copy hands over to the real baby, who walks into the strip from its
+  // right end (the others from either end) to his place.
+  function comeHome() {
+    const g = stripGeo();
     babies.forEach((b, i) => {
-      if (i === 0) {
-        b.pos = { x: x, y: y };
-        b.set(x, y, .6, 0);
-      } else {
-        const w = b.size().w;
-        b.pos = { x: Math.random() < .5 ? -w : g.W, y: b.pos.y };
-        b.set(b.pos.x, b.pos.y, 1, 0);
-      }
+      const w = b.size().w + 2 * b.extra();
+      b.pos = { x: i === 0 || Math.random() < .5 ? g.W + 20 : -w - 20, y: b.standY() };
+      b.set(b.pos.x, b.pos.y, 1, 0);
+      b.el.classList.add("away");
       b.comeBack = true;
       b.returning = true;
+      b.poke();
     });
-    showPage("home");      // the clock page vanishes, the stage looks the same
+    showPage("home");      // the clock page vanishes, the strip looks the same
     stopPush();
-    // the text comes back once everyone is home (or after 8 seconds anyway)
-    const started = Date.now();
-    const wait = setInterval(() => {
-      const walking = babies.some((b) => b.returning);
-      if (walking && page === "home" && Date.now() - started < 8000) return;
-      clearInterval(wait);
-      panel.style.transition = "opacity 1.5s";
-      panel.style.opacity = "";
-    }, 200);
   }
 
   // a page's text drifts too, inside the safe area
@@ -2584,22 +2456,6 @@
     });
   });
 
-  function drawTop() {
-    const el = document.getElementById("top");
-    if (settings.top !== "on") { el.textContent = ""; return; }
-    const parts = [new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })];
-    const wx = weatherNow();
-    if (wx) parts.push((wx.place ? wx.place + " " : "") + wx.temp + "° " + WEATHER[wx.kind]);
-    el.textContent = parts.join(" · ");
-  }
-  setInterval(drawTop, 10000);
-  // it drifts a little against burn-in, like the rest of the text
-  setInterval(() => {
-    const el = document.getElementById("top");
-    el.style.transition = "transform " + DRIFT_MS + "ms ease-in-out, opacity 1s";
-    el.style.transform = "translate(calc(-50% + " + Math.round((Math.random() - .5) * 60) + "px), " + Math.round(Math.random() * 12) + "px)";
-  }, DRIFT_EVERY);
-
   function drawClock() {
     const d = new Date();
     document.getElementById("time").textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -2620,7 +2476,7 @@
     if (e.target.closest("button")) return;
     const b = page === "home" ? babyAt(e.target) : null;
     touch = { x: e.clientX, y: e.clientY, t: Date.now(), baby: b, moved: false, drag: false, pet: false, timer: null };
-    if (b && !b.el.classList.contains("close")) {
+    if (b && !b.el.classList.contains("knocking")) {
       touch.timer = setTimeout(() => startPet(b), 550);
     }
   });
@@ -2631,7 +2487,7 @@
       touch.moved = true;
       clearTimeout(touch.timer);
       const b = touch.baby;
-      if (b && !touch.pet && !b.el.classList.contains("close")) {
+      if (b && !touch.pet && !b.el.classList.contains("knocking")) {
         // pick him up
         touch.drag = true;
         b.held = true;
@@ -2645,7 +2501,8 @@
     }
     if (touch.drag) {
       const b = touch.baby;
-      b.pos = { x: e.clientX - touch.ox, y: e.clientY - touch.oy };
+      // carried about, but never out of the strip
+      b.pos = b.inside({ x: e.clientX - touch.ox, y: e.clientY - touch.oy });
       b.set(b.pos.x, b.pos.y, 1, 0);
     }
   });
@@ -2658,6 +2515,9 @@
       const b = t.baby;
       b.held = false;
       b.el.classList.remove("held");
+      // let go: he drops to the ground
+      b.pos = { x: b.pos.x, y: b.standY() };
+      b.set(b.pos.x, b.pos.y, 1, 200, "ease-in");
       b.el.classList.add("plop");
       setTimeout(() => b.el.classList.remove("plop"), 500);
       b.poke();
@@ -2687,7 +2547,7 @@
   function tapAt(b) {
     if (knocking) { breakAcked = true; return; }      // a tap says "I'm taking a break"
     if (!b) return;
-    if (b.el.classList.contains("close")) return;
+    if (b.el.classList.contains("knocking")) return;
     if (pendingTap && pendingTap.b === b && Date.now() - pendingTap.t < 320) {
       clearTimeout(pendingTap.timer);
       pendingTap = null;
@@ -2734,33 +2594,14 @@
   function onResize() {
     sizeSky();
     babies.forEach((b) => {
-      if (b.el.classList.contains("close")) return;
+      if (b.el.classList.contains("knocking")) return;
       b.pos = b.spot();
       b.set(b.pos.x, b.pos.y, 1, 0);
+      b.keepMinis();      // and his helpers find their place in the new size
     });
-    placePanel(0);
     if (page !== "home") placeWrap(document.getElementById("p-" + page), 0);
-    // a new screen shape: start from the full size and shrink again if needed
-    if (stageK !== null && fitK !== 1) { fitK = 1; setStageK(stageK); }
   }
   addEventListener("resize", onResize);
-  // the panel drifts on its own between swaps
-  setInterval(() => { if (Date.now() - lastSwap > DRIFT_EVERY && !closeBusy) placePanel(DRIFT_MS); }, DRIFT_EVERY);
-  // the halves swap: the text fades out, the babies walk over, and it comes back
-  setInterval(async () => {
-    if (Date.now() - lastSwap < SWAP_EVERY || closeBusy) return;
-    lastSwap = Date.now();
-    panel.style.opacity = 0;
-    await pause(1000);
-    side = 1 - side;
-    placePanel(0);
-    babies.forEach((b) => b.poke());
-    // the text comes back only once every baby has crossed (at most 25 seconds)
-    const started = Date.now();
-    await pause(1000);
-    while (babies.some((b) => b.crossing || b.side !== side) && Date.now() - started < 25000) await pause(300);
-    panel.style.opacity = "";
-  }, 5000);
 
   // ---------- live updates from the Mac ----------
   function got(text) {
@@ -2796,7 +2637,6 @@
 
   sizeSky();
   render();
-  placePanel(0);
   requestAnimationFrame(drawSky);
   if (key) connectLocal(); else connectWorker();
   setInterval(render, 5000);

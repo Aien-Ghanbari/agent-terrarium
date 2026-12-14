@@ -24,14 +24,10 @@
     position: fixed; inset: 0; visibility: hidden; pointer-events: none;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
-  #sky { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  /* the sky is the strip's own: weather, stars, the moon and confetti stay in it */
+  #sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-  /* Everything moves: the babies walk around one half of the screen, the
-     usage panel drifts in the other, and every few minutes they swap halves. */
-  /* --k is the babies' size; registered so it can shrink and grow smoothly */
-  @property --k { syntax: "<number>"; inherits: true; initial-value: 1; }
-  #stage { position: absolute; inset: 0; transition: opacity 2s ease, --k 1.5s ease-in-out; }
-  .walker, #usage { position: absolute; left: 0; top: 0; }
-  #usage { will-change: transform; transform-origin: 0 0; }
-  .walker { transform-origin: 0 0; }
+  /* The babies live in the strip along the bottom (see 07-widgets.css). */
+  #babies { position: absolute; inset: 0; }
+  .walker { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 

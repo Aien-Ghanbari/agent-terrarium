@@ -10,7 +10,7 @@
 
   // ---------- settings, kept on this phone only ----------
   const settings = { pet: "pip", style: "pixel", sound: "on", acc: "on", weather: "on", knock: "on",
-                     tools: "on", helpers: "on", gauges: "cpu gpu mem heat swap", top: "on" };
+                     tools: "on", helpers: "on", gauges: "cpu gpu mem heat swap" };
   try { Object.assign(settings, JSON.parse(localStorage.getItem("terrarium-settings") || "{}")); } catch (e) {}
   function saveSettings() {
     try { localStorage.setItem("terrarium-settings", JSON.stringify(settings)); } catch (e) {}
@@ -82,43 +82,23 @@
     return total ? done / total : even;
   }
 
-  function drawMeter(id, w, windowSeconds, withForecast, days) {
-    const el = document.getElementById(id);
-    const pct = el.querySelector(".pct");
-    const fill = el.querySelector(".fill");
-    const pace = el.querySelector(".pace");
-    const reset = el.querySelector(".reset");
-    if (!w) {
-      pct.textContent = "--";
-      fill.style.width = "0";
-      pace.style.display = "none";
-      reset.innerHTML = "&nbsp;";
-      return;
-    }
-    const p = Math.max(0, Math.min(100, w.pct));
-    pct.textContent = Math.round(p) + "%";
-    fill.style.width = p + "%";
+  // What a usage arc shows for a window (w is usage.five_hour or usage.seven_day;
+  // windowSeconds is 5 * 3600 or 7 * 86400; days as in paceShare):
+  // pct (0 to 100), pace (share of the window gone, as a percent, or null with no
+  // reset time), left (seconds to the reset), tone ("green" at or behind pace,
+  // "amber" ahead of it, "red" when full), and eta (when the limit is reached at
+  // the current pace, only asked for with withForecast). Null with no window.
+  function meterFacts(w, windowSeconds, withForecast, days) {
+    if (!w) return null;
+    const pct = Math.max(0, Math.min(100, w.pct));
+    if (!w.resets) return { pct, pace: null, left: null, tone: pct >= 80 ? "amber" : "green", eta: null };
     const now = Date.now() / 1000;
-    if (w.resets) {
-      const left = w.resets - now;
-      const elapsed = 100 * paceShare(w.resets - windowSeconds, w.resets, now, days);
-      pace.style.display = "block";
-      pace.style.left = Math.max(0, Math.min(100, elapsed)) + "%";
-      // green at or behind pace, amber ahead of it, red when full
-      fill.style.background = p >= 100 ? "var(--red)" : p > elapsed + 5 ? "var(--amber)" : "var(--green)";
-      reset.textContent = fmtLeft(left);
-      const eta = withForecast && forecast(w);
-      if (eta) {
-        const s = document.createElement("span");
-        s.className = "soon";
-        s.textContent = " · limit around " + hhmm(eta * 1000);
-        reset.appendChild(s);
-      }
-    } else {
-      pace.style.display = "none";
-      fill.style.background = p >= 80 ? "var(--amber)" : "var(--green)";
-      reset.innerHTML = "&nbsp;";
-    }
+    const elapsed = 100 * paceShare(w.resets - windowSeconds, w.resets, now, days);
+    return {
+      pct, left: w.resets - now, pace: Math.max(0, Math.min(100, elapsed)),
+      tone: pct >= 100 ? "red" : pct > elapsed + 5 ? "amber" : "green",
+      eta: (withForecast && forecast(w)) || null,
+    };
   }
 
   const WEATHER = { clear: "clear", cloudy: "cloudy", fog: "foggy", rain: "rain", drizzle: "drizzle", snow: "snow", storm: "storm" };
