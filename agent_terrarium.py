@@ -31,7 +31,6 @@ Commands:
 """
 
 import base64
-import ctypes
 import fcntl
 import hmac
 import json
@@ -88,11 +87,6 @@ BREAK_GAP = 15 * 60
 # Usage history: one point per 10 minutes, for 7 days.
 HISTORY_STEP = 10 * 60
 HISTORY_KEEP = 7 * 86400
-# Weather from Open-Meteo (no key, no phone location), for the place set
-# with `set-weather`. Nothing is asked until a place is set.
-WEATHER_URL = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s"
-               "&current=temperature_2m,weather_code,is_day&timezone=auto")
-WEATHER_EVERY = 30 * 60
 # Finding a place by name, once, when `set-weather` is given no coordinates.
 PLACE_URL = "https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name=%s"
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
@@ -884,139 +878,48 @@ def app_usage_loop():
         time.sleep(APP_USAGE_EVERY)
 
 
-def weather_loop():
-    """The set place's weather every 30 minutes. Only the Mac asks, with fixed coordinates."""
+# ---------- sources: what the Mac reads for the page ----------
+# Each module in sources/ has EVERY (seconds between reads) and read(config),
+# which returns a dict, or None when there is nothing to show. Its result is
+# saved in the state under the module's name ("weather", "mac"). A source may
+# also have start() (called once first), START_AFTER (seconds to wait before
+# the first read), WHEN_EMPTY (seconds to wait after None) and WHEN_FAILED
+# (seconds to wait after an error); both default to EVERY.
+
+SOURCES = ("weather", "mac")
+
+
+def source_step(name, mod):
+    """One read of one source. Returns how many seconds to wait before the next."""
+    try:
+        result = mod.read(read_config())
+        if result is None:
+            return getattr(mod, "WHEN_EMPTY", mod.EVERY)
+
+        def change(state):
+            state[name] = result
+        change_state(change)
+        return mod.EVERY
+    except Exception as e:
+        log("%s failed: %s" % (name, e))
+        return getattr(mod, "WHEN_FAILED", mod.EVERY)
+
+
+def source_loop(name):
+    import importlib
+    mod = importlib.import_module("sources." + name)
+    if hasattr(mod, "start"):
+        mod.start()
+    time.sleep(getattr(mod, "START_AFTER", 0))
     while True:
-        place = read_config().get("weather")
-        if not place:
-            time.sleep(60)  # not set: check again later, in case it is
-            continue
-        try:
-            url = WEATHER_URL % (float(place["lat"]), float(place["lon"]))
-            req = urllib.request.Request(url, headers={"User-Agent": "agent-terrarium"})
-            with urllib.request.urlopen(req, timeout=15) as res:
-                cur = json.loads(res.read())["current"]
-            weather = {"temp": cur["temperature_2m"], "code": cur["weather_code"],
-                       "day": cur["is_day"], "place": place["name"], "t": time.time()}
-
-            def change(state):
-                state["weather"] = weather
-            change_state(change)
-            time.sleep(WEATHER_EVERY)
-        except Exception as e:
-            log("weather failed: %s" % e)
-            time.sleep(5 * 60)
-
-
-# ---------- the Mac's CPU, GPU and heat ----------
-# All three come from macOS without admin rights: CPU time from the kernel's
-# counters, GPU use from the graphics driver (ioreg), and the heat level that
-# macOS itself uses to slow things down (0 normal, 1 warm, 2 hot, 3+ very hot).
-
-MAC_EVERY = 15  # seconds
-
-
-def cpu_ticks(libc, host):
-    ticks = (ctypes.c_uint * 4)()   # user, system, idle, nice
-    count = ctypes.c_uint(4)
-    libc.host_statistics(host, 3, ticks, ctypes.byref(count))   # 3 = CPU load
-    return list(ticks)
-
-
-def gpu_percent():
-    out = subprocess.run(["ioreg", "-r", "-d", "1", "-c", "IOAccelerator"],
-                         capture_output=True, timeout=5).stdout
-    m = re.search(rb'"Device Utilization %"=(\d+)', out)
-    return int(m.group(1)) if m else None
-
-
-def sysctl_int(libc, name):
-    v = ctypes.c_int()
-    n = ctypes.c_size_t(ctypes.sizeof(v))
-    if libc.sysctlbyname(name, ctypes.byref(v), ctypes.byref(n), None, 0) != 0:
-        return None
-    return v.value
-
-
-def memory(libc):
-    """Memory in use (percent) and how hard macOS is squeezing it: 0 fine,
-    1 warning, 2 critical. Both are macOS's own numbers: the percent is 100
-    minus the free percentage `memory_pressure` prints (cached files and
-    memory it can squeeze count as free, so it reads lower than Activity
-    Monitor's Memory Used), and the level is its memory pressure."""
-    free = sysctl_int(libc, b"kern.memorystatus_level")
-    level = sysctl_int(libc, b"kern.memorystatus_vm_pressure_level")
-    if free is None:
-        return None, None
-    return round((100 - free) / 5) * 5, {1: 0, 2: 1, 4: 2}.get(level, 0)
-
-
-class SwapUsage(ctypes.Structure):
-    _fields_ = [("total", ctypes.c_uint64), ("avail", ctypes.c_uint64), ("used", ctypes.c_uint64),
-                ("pagesize", ctypes.c_uint32), ("encrypted", ctypes.c_uint32)]
-
-
-def swap_used(libc):
-    """Swap on disk, in GB."""
-    v = SwapUsage()
-    n = ctypes.c_size_t(ctypes.sizeof(v))
-    if libc.sysctlbyname(b"vm.swapusage", ctypes.byref(v), ctypes.byref(n), None, 0) != 0:
-        return None
-    return round(v.used / 2 ** 30, 1)
-
-
-def swap_moves():
-    """Pages macOS has moved to and from swap since it started."""
-    out = subprocess.run(["vm_stat"], capture_output=True, timeout=5).stdout
-    found = re.findall(rb"Swap(?:ins|outs):\s+(\d+)", out)
-    return sum(int(x) for x in found) if len(found) == 2 else None
-
-
-# Pages moved to or from swap in one MAC_EVERY that count as swapping now:
-# 1000 pages of 16 KB is about 1 MB a second. A big swap that sits still costs
-# nothing; only this traffic slows the Mac down.
-SWAPPING = 1000
-
-
-def mac_loop():
-    libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
-    host = libc.mach_host_self()
-    token = ctypes.c_int()
-    libc.notify_register_check(b"com.apple.system.thermalpressurelevel", ctypes.byref(token))
-    last = cpu_ticks(libc, host)
-    moves = swap_moves()
-    while True:
-        time.sleep(MAC_EVERY)
-        try:
-            ticks = cpu_ticks(libc, host)
-            busy = sum(ticks[i] - last[i] for i in (0, 1, 3))
-            total = busy + ticks[2] - last[2]
-            last = ticks
-            heat = ctypes.c_uint64()
-            libc.notify_get_state(token, ctypes.byref(heat))
-            gpu = gpu_percent()
-            mem, squeeze = memory(libc)
-            now_moves = swap_moves()
-            swapping = bool(moves is not None and now_moves is not None and now_moves - moves >= SWAPPING)
-            moves = now_moves
-            # rounded to 5%, so the page only updates when something really moves
-            mac = {"cpu": round(100 * busy / total / 5) * 5 if total else 0,
-                   "gpu": None if gpu is None else round(gpu / 5) * 5,
-                   "heat": min(int(heat.value), 3), "mem": mem, "squeeze": squeeze,
-                   "swap": swap_used(libc), "swapping": swapping, "t": time.time()}
-
-            def change(state):
-                state["mac"] = mac
-            change_state(change)
-        except Exception as e:
-            log("mac reading failed: %s" % e)
+        time.sleep(source_step(name, mod))
 
 
 def cmd_run():
     import threading
     threading.Thread(target=app_usage_loop, daemon=True).start()
-    threading.Thread(target=mac_loop, daemon=True).start()
-    threading.Thread(target=weather_loop, daemon=True).start()
+    for name in SOURCES:
+        threading.Thread(target=source_loop, args=(name,), daemon=True).start()
     worker = read_worker()
     if worker:
         cmd_push_loop(worker)
@@ -1246,6 +1149,8 @@ def cmd_install():
     os.makedirs(APP_DIR, exist_ok=True)
     for name in ("agent_terrarium.py", "index.html"):
         shutil.copy(os.path.join(HERE, name), os.path.join(APP_DIR, name))
+    shutil.copytree(os.path.join(HERE, "sources"), os.path.join(APP_DIR, "sources"), dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__"))
 
     backup = os.path.join(DATA_DIR, "settings.backup-%d.json" % int(time.time()))
     shutil.copy(SETTINGS, backup)

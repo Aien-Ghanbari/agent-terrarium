@@ -1,0 +1,33 @@
+  /* ---------- the other characters (Looks and sound, Character) ---------- */
+  .body2 { fill: color-mix(in srgb, var(--c) 72%, #000); }
+  .legA, .legB, .tail, .lift { transform-box: fill-box; }
+  /* the robots' eyes and faces glow on their screen */
+  .pet.robot .eye { fill: #8ff0ff; }
+  .pet.robot .brows, .pet.robot .smile, .pet.robot .mouth { fill: #8ff0ff; }
+  .pet.robot .tongue rect:first-child { fill: #8ff0ff; }
+  /* Pocket bot: the antenna light shows the mood */
+  .bulb { fill: #7be08a; }
+  .pet.working .bulb { fill: #f5ce5a; animation: blinkfast .5s steps(1) infinite; }
+  .pet.needs .bulb, .pet.failed .bulb { fill: #ff6b6b; animation: blinkfast .3s steps(1) infinite; }
+  .pet.sleep .bulb { fill: #34383f; }
+  /* Trundle: the treads roll while he drives */
+  .tB { opacity: 0; }
+  .walker.walking .tA, .mini .tA { animation: tread .3s steps(1) infinite; }
+  .walker.walking .tB, .mini .tB { animation: tread .3s steps(1) infinite -.15s; }
+  /* Loaf: the tail */
+  .tail { transform-origin: 0% 100%; transition: transform .6s; }
+  .pet.working .tail { animation: swish .6s ease-in-out infinite; }
+  .pet.needs .tail { animation: swish .25s ease-in-out infinite; }
+  .pet.sleep .tail { transform: rotate(25deg); }
+  @keyframes blinkfast { 0%,100% { opacity: 1; } 50% { opacity: .2; } }
+  @keyframes tread { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+  /* sunglasses on a dark screen: give them a glowing rim */
+  .pet.robot .acc.sun rect[fill="#111"] { stroke: #8ff0ff; stroke-width: .15; }
+  /* no arm to knock with: the whole character bumps the glass */
+  .walker.knockhit .pet:not(.arms) svg { transform: translate(2%, -2%) rotate(3deg); }
+  /* Pip's lift only pops up a little, so it never covers the face */
+  .k-pip .lift { animation-name: liftwave !important; }
+  .walker.held .k-pip .lift { transform: translateY(-.8px); }
+  @keyframes liftwave { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-.8px); } }
+  @keyframes swish { 0%,100% { transform: rotate(-14deg); } 50% { transform: rotate(10deg); } }
+

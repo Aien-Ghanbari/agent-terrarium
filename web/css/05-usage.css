@@ -1,0 +1,47 @@
+  /* ---------- usage ---------- */
+  #usage { width: min(40vw, 520px); }
+  @media (orientation: portrait) { #usage { width: min(84vw, 560px); } }
+  .meter { margin-bottom: 3.6vh; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .label { font-size: min(3.2vw, 4.6vh, 26px); color: var(--dim); }
+  .pct { font-size: min(7vw, 10vh, 64px); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .track {
+    position: relative; height: min(2.2vw, 3.2vh, 18px); margin: 1.2vh 0;
+    background: var(--track); border-radius: 99px; overflow: hidden;
+  }
+  .fill { height: 100%; width: 0; border-radius: 99px; background: var(--green); transition: width 1s ease, background 1s; }
+  .pace { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--dim); }
+  .reset, #today { font-size: min(2.8vw, 4vh, 22px); color: var(--dim); }
+  .reset .soon { color: var(--amber); }
+  #today { margin-bottom: .6vh; }
+  #today .swapping { color: var(--amber); }
+  /* a small clock and the weather at the top, drifting a little.
+     Always at least 34px down: on an iPad the status bar (time, Wi-Fi) and
+     the window's three-dot handle sit over the page without counting as an
+     unsafe area, and they would cover it. */
+  #top {
+    position: absolute; left: 50%; top: calc(max(env(safe-area-inset-top), 34px) + 1.4vh);
+    transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+    font-size: min(3vw, 3.6vh, 20px); color: var(--dim); font-variant-numeric: tabular-nums;
+    transition: opacity 1s;
+  }
+  #top:empty, #stage.close #top { opacity: 0; }
+  /* the Mac: round gauges for CPU, GPU, memory and heat */
+  #mac { display: flex; gap: min(3vw, 4vh, 28px); margin-bottom: 2vh; }
+  #mac:empty { display: none; }
+  /* the gauges share the panel's width, each at most 104px */
+  .dial { flex: 1 1 0; min-width: 0; max-width: 104px; text-align: center; font-size: min(2.2vw, 3vh, 17px); color: var(--dim); }
+  .dial svg { display: block; width: 100%; height: auto; margin: 0 auto .4vh; }
+  .dial .back { fill: none; stroke: var(--track); stroke-width: 9; stroke-linecap: round; }
+  .dial .bar { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray 1s ease, stroke .6s; }
+  .dial .num { font-size: 26px; font-weight: 700; fill: var(--text); font-variant-numeric: tabular-nums; }
+  .dial .unit { font-size: 13px; fill: var(--dim); }
+  .dial .seg { fill: none; stroke: var(--track); stroke-width: 9; transition: stroke .6s; }
+  .dial .word { font-size: 17px; font-weight: 700; transition: fill .6s; }
+  .dial.hot .on { animation: pulse 1.6s ease-in-out infinite; }
+  #foot { font-size: min(2.6vw, 3.6vh, 20px); color: var(--dim); }
+  #foot.old { color: var(--amber); }
+  #foot .tap { color: var(--accent); }
+
+  /* burn-in care: dimmer when nothing is happening */
+
