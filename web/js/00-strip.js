@@ -45,7 +45,238 @@
     function tagWidth(n, room, gap, max) {
       return n > 1 ? Math.max(24, Math.min(max, (room - gap * (n - 1)) / n)) : max;
     }
-    const api = { fit, standY, outside, spreadTags, tagWidth };
+
+    // Merge horizontal intervals [{ x0, x1 }] into sorted non-overlapping spans.
+    function mergeSpans(spans) {
+      const clean = spans
+        .filter((s) => s && Number.isFinite(s.x0) && Number.isFinite(s.x1) && s.x1 > s.x0)
+        .map((s) => ({ x0: s.x0, x1: s.x1 }))
+        .sort((a, b) => a.x0 - b.x0);
+      const out = [];
+      clean.forEach((s) => {
+        if (!out.length || s.x0 > out[out.length - 1].x1) out.push(s);
+        else out[out.length - 1].x1 = Math.max(out[out.length - 1].x1, s.x1);
+      });
+      return out;
+    }
+
+    // Clear horizontal intervals inside [lo, hi] of width at least minW, given
+    // blocked intervals expanded by pad on each side.
+    function clearSpans(lo, hi, blocked, pad, minW) {
+      const merged = mergeSpans((blocked || []).map((b) => ({ x0: b.x0 - pad, x1: b.x1 + pad })));
+      const gaps = [];
+      let cur = lo;
+      merged.forEach((b) => {
+        if (b.x0 > cur) {
+          const end = Math.min(hi, b.x0);
+          if (end - cur >= minW) gaps.push({ x0: cur, x1: end });
+        }
+        cur = Math.max(cur, b.x1);
+      });
+      if (hi - cur >= minW) gaps.push({ x0: cur, x1: hi });
+      return gaps;
+    }
+
+    // A starting X in [lo, hi - pw] for a newly arriving pet, clear of existing
+    // pets (boxes: [{ x0, x1 }]). Picks inside the widest clear interval.
+    function freePetSpot(boxes, pw, lo, hi, gap, rand) {
+      const r = rand || Math.random;
+      const maxLo = Math.max(lo, hi - pw);
+      if (!boxes || !boxes.length) return lo + r() * (maxLo - lo);
+      let gaps = clearSpans(lo, hi, boxes, gap, pw);
+      if (!gaps.length) gaps = clearSpans(lo, hi, boxes, 1, pw);
+      if (gaps.length) {
+        gaps.sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0));
+        const g = gaps[0];
+        const pad = Math.min(12, Math.max(0, (g.x1 - g.x0 - pw) * 0.2));
+        const a = g.x0 + pad, b = Math.max(a, g.x1 - pw - pad);
+        return fit(a + r() * (b - a), pw, lo, hi);
+      }
+      // Strip is tighter than pw: pick the midpoint of the widest raw gap so settle() spreads them.
+      const raw = clearSpans(lo, hi, boxes, 0, 1);
+      if (raw.length) {
+        raw.sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0));
+        return fit((raw[0].x0 + raw[0].x1 - pw) / 2, pw, lo, hi);
+      }
+      return fit(lo + r() * (maxLo - lo), pw, lo, hi);
+    }
+
+    // A wandering X in [lo, hi - pw] for pet at left-to-right `rank` among `total`
+    // pets, staying strictly between its left and right neighbours so pets never
+    // walk under or stop on top of each other.
+    // lefts / rights: [{ x0, x1, flankL, flankR }]
+    function petLaneSpot(opts) {
+      const { rank, total, pw, lo, hi, gap, lefts, rights, flankL = 0, flankR = 0, rand } = opts;
+      const r = rand || Math.random;
+      const room = hi - lo;
+      if (room <= pw) return fit(lo, pw, lo, hi);
+
+      let rankLo = lo, rankHi = hi - pw;
+      const needed = total * pw + Math.max(0, total - 1) * gap;
+      if (total > 1) {
+        if (needed <= room) {
+          rankLo = lo + rank * (pw + gap);
+          rankHi = hi - pw - (total - 1 - rank) * (pw + gap);
+        } else {
+          const step = (room - pw) / (total - 1);
+          rankLo = rankHi = lo + rank * step;
+        }
+      }
+
+      let hardLo = lo, hardHi = hi - pw;
+      let softLo = lo + flankL, softHi = hi - pw - flankR;
+      (lefts || []).forEach((o) => {
+        hardLo = Math.max(hardLo, o.x1 + gap);
+        softLo = Math.max(softLo, o.x1 + gap + (o.flankR || 0) + flankL);
+      });
+      (rights || []).forEach((o) => {
+        hardHi = Math.min(hardHi, o.x0 - gap - pw);
+        softHi = Math.min(softHi, o.x0 - gap - pw - (o.flankL || 0) - flankR);
+      });
+
+      const a = Math.max(hardLo, rankLo), b = Math.min(hardHi, rankHi);
+      if (a <= b) {
+        const sa = Math.max(a, softLo), sb = Math.min(b, softHi);
+        if (sa <= sb) return sa + r() * (sb - sa);
+        return a + r() * (b - a);
+      }
+      // A neighbour is crowding our rank slot: stay clear of neighbours if possible,
+      // nudging toward [rankLo, rankHi] so everyone separates without crossing.
+      if (hardLo <= hardHi) {
+        return hardHi < rankLo ? hardHi : hardLo > rankHi ? hardLo : (hardLo + hardHi) / 2;
+      }
+      return Math.max(rankLo, Math.min(rankHi, (hardLo + hardHi) / 2));
+    }
+
+    // Disjoint horizontal slots [{ x, lo, hi }] for `count` baby helpers of width
+    // `mw` around their mother at [motherX, motherX + pw]. Never overlaps mother,
+    // any interval in `blocked` (other pets and other helpers), or sibling helpers,
+    // while staying as close to mother as possible (alternating left and right flanks).
+    function helperSlots(motherX, pw, count, mw, lo, hi, blocked, gap) {
+      if (count <= 0) return [];
+      const mc = motherX + pw / 2;
+      for (const pad of [gap, Math.min(2, gap), 1, 0]) {
+        const allBlocked = [{ x0: motherX, x1: motherX + pw }].concat(blocked || []);
+        const chosen = [];
+        let ok = true;
+        for (let k = 0; k < count; k++) {
+          const spans = clearSpans(lo, hi, allBlocked.concat(chosen.map((c) => ({ x0: c.x, x1: c.x + mw }))), pad, mw);
+          if (!spans.length) { ok = false; break; }
+          const wantRight = k % 2 === 1;
+          let best = null, bestScore = Infinity;
+          spans.forEach((s) => {
+            // Closest valid x inside span s to mother's centre.
+            const x = s.x1 - mw <= motherX ? s.x1 - mw : s.x0 >= motherX + pw ? s.x0 :
+                      Math.max(s.x0, Math.min(s.x1 - mw, mc - mw / 2));
+            const c = x + mw / 2;
+            const onRight = c >= mc;
+            const dist = Math.abs(c - mc);
+            // Slight preference for alternating flanks when both sides are equally close to mother.
+            const sidePenalty = (onRight !== wantRight && dist < pw * 1.6) ? 6 : 0;
+            const score = dist + sidePenalty;
+            if (score < bestScore) { bestScore = score; best = { x, span: s }; }
+          });
+          chosen.push(best);
+        }
+        if (ok) {
+          // Order slots consistently (left-to-right or stable index) and compute safe micro-wander bounds.
+          const withBounds = chosen.map((c, idx) => {
+            const others = allBlocked.concat(chosen.filter((_, j) => j !== idx).map((o) => ({ x0: o.x, x1: o.x + mw })));
+            const spans = clearSpans(lo, hi, others, pad, mw);
+            const host = spans.find((s) => c.x >= s.x0 - 0.5 && c.x + mw <= s.x1 + 0.5) || { x0: c.x, x1: c.x + mw };
+            // Keep micro-wander tight around `c.x` (at most 5px) so helpers stay close to mother.
+            const wLo = Math.max(host.x0, c.x - 5);
+            const wHi = Math.min(host.x1 - mw, c.x + 5);
+            return { x: c.x, lo: wLo, hi: Math.max(wLo, wHi) };
+          });
+          return withBounds;
+        }
+      }
+      // Extreme tiny-screen fallback: clamp beside mother without crashing.
+      const out = [];
+      for (let k = 0; k < count; k++) {
+        const dir = k % 2 === 0 ? -1 : 1;
+        const tier = Math.floor(k / 2) + 1;
+        const raw = dir < 0 ? motherX - tier * (mw + 2) : motherX + pw + (tier - 1) * (mw + 2) + 2;
+        const x = fit(raw, mw, lo, hi);
+        out.push({ x, lo: x, hi: x });
+      }
+      return out;
+    }
+
+    // Partition [lo, hi] into N disjoint horizontal territories, one per pet
+    // (specs in left-to-right order: [{ pw, helpers, mw }]), separated by petGap.
+    // Returns [{ zoneLo, zoneHi, minX, maxX, flankL, flankR, helperGap }] so every
+    // pet and its flanking helpers stay strictly inside their own territory and can
+    // never overlap another pet or another pet's helpers.
+    function petZones(specs, lo, hi, petGap, helperGap) {
+      const n = specs.length;
+      if (!n) return [];
+      const room = Math.max(0, hi - lo);
+      let pGap = petGap == null ? 12 : petGap;
+      let hGap = helperGap == null ? 5 : helperGap;
+
+      const calc = (pg, hg) => {
+        const items = specs.map((s) => {
+          const pw = s.pw || 44, mw = s.mw || Math.round(pw * 0.4), h = Math.max(0, Math.min(4, s.helpers || 0));
+          const leftN = Math.ceil(h / 2), rightN = Math.floor(h / 2);
+          const flankL = leftN * (mw + hg), flankR = rightN * (mw + hg);
+          return { pw, mw, h, leftN, rightN, flankL, flankR, minW: pw + flankL + flankR, weight: 1 + h * 0.35 };
+        });
+        const totalNeed = items.reduce((a, it) => a + it.minW, 0) + Math.max(0, n - 1) * pg;
+        return { items, totalNeed, pg, hg };
+      };
+
+      let plan = calc(pGap, hGap);
+      if (plan.totalNeed > room) plan = calc(Math.min(6, pGap), Math.min(3, hGap));
+      if (plan.totalNeed > room) plan = calc(2, 1);
+
+      const { items, totalNeed, pg, hg } = plan;
+      if (totalNeed <= room) {
+        const extra = room - totalNeed;
+        const wSum = items.reduce((a, it) => a + it.weight, 0) || n;
+        let cur = lo;
+        return items.map((it, i) => {
+          const w = it.minW + extra * (it.weight / wSum);
+          const zoneLo = cur;
+          const zoneHi = i === n - 1 ? hi : cur + w;
+          cur = zoneHi + pg;
+          const minX = zoneLo + it.flankL;
+          const maxX = Math.max(minX, zoneHi - it.flankR - it.pw);
+          return { zoneLo, zoneHi, minX, maxX, flankL: it.flankL, flankR: it.flankR, helperGap: hg };
+        });
+      }
+
+      // Ultra-tight fallback (e.g. 6 pets + many helpers on a 320px screen):
+      // still guarantee disjoint mother bodies first, sharing whatever flank room remains.
+      const bodyNeed = items.reduce((a, it) => a + it.pw, 0) + Math.max(0, n - 1) * 2;
+      if (bodyNeed <= room) {
+        const extra = room - bodyNeed;
+        const flankSum = items.reduce((a, it) => a + it.flankL + it.flankR, 0);
+        let cur = lo;
+        return items.map((it, i) => {
+          const wantFlank = it.flankL + it.flankR;
+          const bonus = flankSum > 0 ? extra * (wantFlank / flankSum) : extra / n;
+          const w = it.pw + bonus;
+          const zoneLo = cur;
+          const zoneHi = i === n - 1 ? hi : cur + w;
+          cur = zoneHi + 2;
+          const scale = wantFlank > 0 ? Math.min(1, bonus / wantFlank) : 0;
+          const fL = it.flankL * scale, fR = it.flankR * scale;
+          const minX = zoneLo + fL;
+          const maxX = Math.max(minX, zoneHi - fR - it.pw);
+          return { zoneLo, zoneHi, minX, maxX, flankL: fL, flankR: fR, helperGap: 1 };
+        });
+      }
+
+      const step = n > 1 ? Math.max(0, (room - items[0].pw) / (n - 1)) : 0;
+      return items.map((it, i) => {
+        const x = lo + i * step;
+        return { zoneLo: x, zoneHi: x + it.pw, minX: x, maxX: x, flankL: 0, flankR: 0, helperGap: 1 };
+      });
+    }
+
+    const api = { fit, standY, outside, spreadTags, tagWidth, mergeSpans, clearSpans, freePetSpot, petLaneSpot, petZones, helperSlots };
     if (typeof module !== "undefined") module.exports = api;
     return api;
   })();

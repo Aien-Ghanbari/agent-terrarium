@@ -32,6 +32,10 @@ def demo(now=None):
         "mood": "working", "sessions": 2,
         "usage": {"five_hour": {"pct": 42, "resets": now + 2 * 3600},
                   "seven_day": {"pct": 31, "resets": now + 4 * 86400}, "t": now - 60},
+        "antigravity": {"five_hour": {"pct": 16, "resets": now + 4 * 3600},
+                        "seven_day": {"pct": 4, "resets": now + 6 * 86400},
+                        "history": [[now - i * 600, 6 + (i % 10), 3 + (i % 8) / 5] for i in range(60, 0, -1)],
+                        "t": now - 30},
         "now": now,
         "mac": {"cpu": 25, "gpu": 10, "heat": 0, "mem": 55, "squeeze": 0, "swap": 0.0, "swapping": False, "t": now},
         "chats": [
@@ -82,7 +86,7 @@ def demo(now=None):
         "config": {"calendar": {"connected": True, "read": now - 60, "error": None},
                    "github": {"on": True, "reason": None},
                    "nowplaying": {"on": True}},
-        "active": {"start": now - 3 * 3600, "last": now - 30},
+        "active": {"start": now - 28 * 60, "last": now - 30},
         "birthday": None, "workdays": None, "character": None,
     }
 

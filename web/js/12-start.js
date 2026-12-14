@@ -2,10 +2,16 @@
   function onResize() {
     sizeSky();
     babies.forEach((b) => {
-      if (b.el.classList.contains("knocking")) return;
+      if (!b.ready || b.el.classList.contains("close")) return;
+      if (b.el.classList.contains("knocking")) {
+        b.pos = { x: (stripGeo().W - b.pet.offsetWidth) / 2, y: b.standY() };
+        b.set(b.pos.x, b.pos.y, 1, 0);
+        b.snapMinis();
+        return;
+      }
       b.pos = b.spot();
       b.set(b.pos.x, b.pos.y, 1, 0);
-      b.keepMinis();      // and his helpers find their place in the new size
+      b.snapMinis();      // helpers snap onto the new ground line beside mother
     });
     if (page !== "home") placeWrap(document.getElementById("p-" + page), 0);
   }

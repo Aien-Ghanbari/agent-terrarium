@@ -51,11 +51,12 @@
   function hhmm(t) { return new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
 
   // When the session limit will be reached at the pace of the last 90 minutes.
-  function forecast(w) {
-    if (!w || !w.resets || !data || !data.history) return null;
+  function forecast(w, hist) {
+    const history = hist !== undefined ? hist : (data && data.history);
+    if (!w || !w.resets || !history) return null;
     const now = Date.now() / 1000;
     const start = Math.max(now - 90 * 60, w.resets - 5 * 3600);
-    const pts = data.history.filter((h) => h[0] >= start && h[1] != null);
+    const pts = history.filter((h) => h[0] >= start && h[1] != null);
     pts.push([now, w.pct]);
     if (pts.length < 2 || pts[pts.length - 1][0] - pts[0][0] < 20 * 60) return null;
     const rate = (pts[pts.length - 1][1] - pts[0][1]) / (pts[pts.length - 1][0] - pts[0][0]);
@@ -88,7 +89,7 @@
   // reset time), left (seconds to the reset), tone ("green" at or behind pace,
   // "amber" ahead of it, "red" when full), and eta (when the limit is reached at
   // the current pace, only asked for with withForecast). Null with no window.
-  function meterFacts(w, windowSeconds, withForecast, days) {
+  function meterFacts(w, windowSeconds, withForecast, days, hist) {
     if (!w) return null;
     const pct = Math.max(0, Math.min(100, w.pct));
     if (!w.resets) return { pct, pace: null, left: null, tone: pct >= 80 ? "amber" : "green", eta: null };
@@ -97,7 +98,7 @@
     return {
       pct, left: w.resets - now, pace: Math.max(0, Math.min(100, elapsed)),
       tone: pct >= 100 ? "red" : pct > elapsed + 5 ? "amber" : "green",
-      eta: (withForecast && forecast(w)) || null,
+      eta: (withForecast && forecast(w, hist)) || null,
     };
   }
 

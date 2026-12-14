@@ -56,11 +56,17 @@
   .edit-add-list p { color: var(--dim); font-size: 13px; }
   #widgets.editing .tile { outline: 1px dashed rgba(240, 180, 76, .55); cursor: grab; }
   #widgets.editing .tile-dragging { z-index: 30; opacity: .8; cursor: grabbing; }
-  .tile-edit-tools { position: absolute; z-index: 5; top: 5px; right: 5px; display: flex; gap: 4px; }
+  .tile-edit-tools { position: absolute; z-index: 5; top: 7px; right: 7px; display: flex; align-items: center; gap: 5px; }
   .tile-edit-tools button {
-    width: 30px; height: 30px; border: 1px solid rgba(255,255,255,.32); border-radius: 50%;
-    color: #fff; background: rgba(15, 14, 12, .85); font: inherit; font-size: 15px; cursor: pointer;
+    height: 28px; min-width: 28px; padding: 0 10px; border: 1px solid rgba(255,255,255,.32); border-radius: 14px;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; background: rgba(15, 14, 12, .88); font: inherit; font-size: 12px; font-weight: 600;
+    line-height: 1; white-space: nowrap; cursor: pointer;
   }
+  .tile-edit-tools .tile-hide {
+    width: 28px; padding: 0; border-radius: 50%; font-size: 16px; font-weight: 400;
+  }
+  .tile-edit-tools button:disabled { opacity: .4; cursor: default; }
   .tile.wiggle { animation: tile-wiggle .22s ease-in-out infinite alternate; }
   @keyframes tile-wiggle { from { rotate: -.35deg; } to { rotate: .35deg; } }
   @media (max-width: 560px) {

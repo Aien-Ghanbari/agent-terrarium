@@ -1,5 +1,5 @@
   /* ---------- widget: Usage ---------- */
-  .tile[data-id="usage"] { gap: 10px; }
+  .tile.w-usage, .tile[data-id="usage"], .tile[data-id="antigravity"] { gap: 10px; }
   .u-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
   .u-dial { flex: 1 1 0; min-height: 0; position: relative; container-type: size; display: flex; justify-content: center; }
   .u-dial svg { height: 100%; width: auto; aspect-ratio: 1; max-width: 100%; display: block; }
@@ -21,8 +21,8 @@
   .u-note { font-size: 11px; color: var(--w-grey); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tile.u-old .u-dial, .tile.u-old .u-legend { opacity: .45; }
   /* medium: the arc on the left, legend (one column) on the right */
-  .tile.m[data-id="usage"] .u-body { flex-direction: row; align-items: center; gap: 16px; }
-  .tile.m[data-id="usage"] .u-dial { flex: 0 0 auto; height: 100%; aspect-ratio: 1; }
-  .tile.m[data-id="usage"] .u-side { flex: 1 1 0; justify-content: center; }
-  .tile.m[data-id="usage"] .u-legend { grid-template-columns: 1fr; gap: 8px; }
-  .tile.m[data-id="usage"] .u-fc { font-size: 12px; line-height: 16px; padding: 7px 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .tile.m.w-usage .u-body, .tile.m[data-id="usage"] .u-body, .tile.m[data-id="antigravity"] .u-body { flex-direction: row; align-items: center; gap: 16px; }
+  .tile.m.w-usage .u-dial, .tile.m[data-id="usage"] .u-dial, .tile.m[data-id="antigravity"] .u-dial { flex: 0 0 auto; height: 100%; aspect-ratio: 1; }
+  .tile.m.w-usage .u-side, .tile.m[data-id="usage"] .u-side, .tile.m[data-id="antigravity"] .u-side { flex: 1 1 0; justify-content: center; }
+  .tile.m.w-usage .u-legend, .tile.m[data-id="usage"] .u-legend, .tile.m[data-id="antigravity"] .u-legend { grid-template-columns: 1fr; gap: 8px; }
+  .tile.m.w-usage .u-fc, .tile.m[data-id="usage"] .u-fc, .tile.m[data-id="antigravity"] .u-fc { font-size: 12px; line-height: 16px; padding: 7px 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
