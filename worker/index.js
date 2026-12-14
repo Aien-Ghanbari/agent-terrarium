@@ -13,6 +13,10 @@
 
 import { DurableObject } from "cloudflare:workers";
 import page from "../index.html";
+import {
+  MAX_SETTINGS_BODY, acknowledgeSettings, enqueueSetting, parseSettingBody, readBodyLimited, sameOrigin,
+  validPlaceQuery,
+} from "./settings.mjs";
 
 export default {
   async fetch(request, env) {
@@ -39,6 +43,40 @@ export default {
       if (request.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426 });
       return room.fetch(request);
     }
+    if (url.pathname === "/settings") {
+      if (request.method !== "POST") return new Response("method not allowed", { status: 405 });
+      if (!sameOrigin(request)) return new Response("same-origin only", { status: 403 });
+      if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+        return new Response("JSON only", { status: 415 });
+      }
+      const body = await readBodyLimited(request, MAX_SETTINGS_BODY);
+      if (body === null) return new Response("too big", { status: 413 });
+      const setting = parseSettingBody(body);
+      if (!setting) return new Response("bad setting", { status: 400 });
+      return room.fetch("https://room/settings", { method: "POST", body: JSON.stringify(setting) });
+    }
+    if (url.pathname === "/place") {
+      if (request.method !== "GET") return new Response("method not allowed", { status: 405 });
+      if (!sameOrigin(request)) return new Response("same-origin only", { status: 403 });
+      const query = (url.searchParams.get("q") || "").trim();
+      if (!validPlaceQuery(query)) return new Response("bad place query", { status: 400 });
+      try {
+        const search = new URL("https://geocoding-api.open-meteo.com/v1/search");
+        search.search = new URLSearchParams({ name: query, count: "5", language: "en", format: "json" });
+        const response = await fetch(search);
+        if (!response.ok) return new Response("place search unavailable", { status: 502 });
+        const found = (await response.json()).results || [];
+        return new Response(JSON.stringify(found.slice(0, 5).map((place) => ({
+          name: typeof place.name === "string" ? place.name : "",
+          admin1: typeof place.admin1 === "string" ? place.admin1 : "",
+          country: typeof place.country === "string" ? place.country : "",
+          latitude: Number.isFinite(place.latitude) ? place.latitude : null,
+          longitude: Number.isFinite(place.longitude) ? place.longitude : null,
+        }))), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+      } catch {
+        return new Response("place search unavailable", { status: 502 });
+      }
+    }
     return new Response("Not found", { status: 404 });
   },
 };
@@ -52,17 +90,44 @@ export class Room extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/settings") {
+      if (request.method !== "POST") return new Response("method not allowed", { status: 405 });
+      const setting = parseSettingBody(await request.text());
+      if (!setting) return new Response("bad setting", { status: 400 });
+      const pending = (await this.ctx.storage.get("settings")) || [];
+      const queued = enqueueSetting(pending, setting, crypto.randomUUID());
+      if (!queued) return new Response("queue full", { status: 429 });
+      await this.ctx.storage.put("settings", queued);
+      return new Response(JSON.stringify({ queued: true }), {
+        status: 202, headers: { "content-type": "application/json; charset=utf-8" },
+      });
+    }
     if (url.pathname === "/push") {
+      if (request.method !== "POST") return new Response("method not allowed", { status: 405 });
       const body = await request.text();
-      await this.ctx.storage.put("state", body);
+      let data;
+      try {
+        data = JSON.parse(body);
+      } catch {
+        return new Response("bad json", { status: 400 });
+      }
+      if (!data || typeof data !== "object" || Array.isArray(data)) return new Response("bad state", { status: 400 });
+      const acknowledgements = Array.isArray(data._settings_ack) ? data._settings_ack : [];
+      delete data._settings_ack;
+      const pending = (await this.ctx.storage.get("settings")) || [];
+      const remaining = acknowledgeSettings(pending, acknowledgements);
+      if (remaining.length !== pending.length) await this.ctx.storage.put("settings", remaining);
+      await this.ctx.storage.put("state", JSON.stringify(data));
       for (const ws of this.ctx.getWebSockets()) {
         try {
-          ws.send(body);
+          ws.send(JSON.stringify(data));
         } catch {
           // a closed page, it will reconnect by itself
         }
       }
-      return new Response("ok");
+      return new Response(JSON.stringify({ settings: remaining }), {
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+      });
     }
 
     const pair = new WebSocketPair();

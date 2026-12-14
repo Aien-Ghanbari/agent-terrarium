@@ -58,7 +58,7 @@ import sys
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, urlparse, urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
@@ -105,6 +105,8 @@ HISTORY_KEEP = 7 * 86400
 # Finding a place by name, once, when `set-weather` is given no coordinates.
 PLACE_URL = "https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name=%s"
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
+SETTINGS_BODY_MAX = 8192
+PLACE_QUERY_MAX = 100
 
 
 # ---------- the state file ----------
@@ -514,7 +516,8 @@ def chat_mood(s, now):
 def read_config():
     try:
         with open(CONFIG_FILE) as f:
-            return json.load(f)
+            config = json.load(f)
+            return config if isinstance(config, dict) else {}
     except (OSError, ValueError):
         return {}
 
@@ -712,7 +715,7 @@ def view():
             "active": state.get("active"), "birthday": cfg.get("birthday"),
             "workdays": cfg.get("workdays"),
             "character": read_character(), "prs": github_prs(state, now),
-            "config": dict(config_view(), github=github_config(), nowplaying={"on": bool(cfg.get("nowplaying"))})}
+            "config": config_view()}
 
 
 def github_prs(state, now):
@@ -734,9 +737,21 @@ def config_view():
     """The Mac's settings the page may see. The calendar address never goes out:
     only whether it is connected, when it was last read and the last error."""
     import sources.calendar as cal
-    connected = bool((read_config().get("calendar") or {}).get("url"))
-    return {"calendar": {"connected": connected, "read": cal.STATUS["read"] if connected else None,
-                         "error": cal.STATUS["error"] if connected else None}}
+    config = read_config()
+    connected = bool((config.get("calendar") or {}).get("url"))
+    weather = config.get("weather")
+    if not isinstance(weather, dict):
+        weather = None
+    return {
+        "place": {"name": weather.get("name")} if weather else None,
+        "calendar": {"connected": connected, "read": cal.STATUS["read"] if connected else None,
+                     "error": cal.STATUS["error"] if connected else None},
+        "calendar_countdown": config.get("calendar_countdown", []),
+        "github": github_config(),
+        "nowplaying": {"on": bool(config.get("nowplaying"))},
+        "workdays": config.get("workdays"),
+        "birthday": config.get("birthday"),
+    }
 
 
 # ---------- web server ----------
@@ -766,7 +781,17 @@ def page_icon(size):
 class Handler(BaseHTTPRequestHandler):
     def key_ok(self, query):
         given = (query.get("key") or [""])[0]
-        return hmac.compare_digest(given, self.server.key)
+        return hmac.compare_digest(given.encode("utf-8"), self.server.key.encode("utf-8"))
+
+    def same_origin(self):
+        site = self.headers.get("Sec-Fetch-Site")
+        if site and site != "same-origin":
+            return False
+        origin = self.headers.get("Origin")
+        if origin:
+            expected = "http://" + self.headers.get("Host", "")
+            return hmac.compare_digest(origin.encode("utf-8"), expected.encode("utf-8"))
+        return site == "same-origin"
 
     def do_GET(self):
         url = urlparse(self.path)
@@ -784,8 +809,64 @@ class Handler(BaseHTTPRequestHandler):
             self.send_bytes(page_icon(url.path[6:9]), "image/png")
         elif url.path == "/events":
             self.send_events()
+        elif url.path == "/place":
+            if not self.same_origin():
+                self.send_error(403)
+                return
+            name = (query.get("q") or [""])[0]
+            if not isinstance(name, str) or not name.strip() or len(name) > PLACE_QUERY_MAX:
+                self.send_error(400)
+                return
+            try:
+                found = find_place(name)
+            except Exception:
+                self.send_error(502)
+                return
+            self.send_json([{
+                "name": p.get("name", ""),
+                "admin1": p.get("admin1", ""),
+                "country": p.get("country", ""),
+                "latitude": p.get("latitude"),
+                "longitude": p.get("longitude"),
+            } for p in found[:5]])
         else:
             self.send_error(404)
+
+    def do_POST(self):
+        url = urlparse(self.path)
+        query = parse_qs(url.query)
+        if not self.key_ok(query):
+            self.send_error(404)
+            return
+        if url.path != "/settings":
+            self.send_error(404)
+            return
+        if not self.same_origin():
+            self.send_error(403)
+            return
+        if self.headers.get_content_type() != "application/json":
+            self.send_error(415)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            self.send_error(411)
+            return
+        if length < 0:
+            self.send_error(400)
+            return
+        if length > SETTINGS_BODY_MAX:
+            self.send_error(413)
+            return
+        try:
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict) or set(payload) != {"key", "value"}:
+                raise ValueError("invalid setting")
+            apply_setting(payload["key"], payload["value"])
+        except (ValueError, TypeError):
+            self.send_error(400)
+            return
+        self.send_json({"ok": True})
 
     def send_file(self, path, kind):
         with open(path, "rb") as f:
@@ -849,8 +930,9 @@ def cmd_preview(port=8766):
 
 # ---------- pushing to the Cloudflare Worker ----------
 
-# Send at least this often, so the page knows the Mac is still there.
-HEARTBEAT = 60
+# Send at least this often, so the page knows the Mac is still there and
+# settings queued in the Durable Object reach the Mac promptly.
+HEARTBEAT = 15
 
 
 def read_worker():
@@ -861,16 +943,18 @@ def read_worker():
         return None
 
 
-def push(worker, data):
+def push(worker, data, settings_ack=()):
+    body = dict(data)
+    body["_settings_ack"] = list(settings_ack)
     req = urllib.request.Request(
         worker["url"].rstrip("/") + "/push",
-        data=json.dumps(data).encode(),
+        data=json.dumps(body).encode(),
         headers={"Authorization": "Bearer " + worker["token"], "Content-Type": "application/json",
                  "User-Agent": "agent-terrarium"},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=10) as res:
-        res.read()
+        return json.loads(res.read() or b"{}")
 
 
 def cmd_push_loop(worker):
@@ -878,12 +962,22 @@ def cmd_push_loop(worker):
     last_sent = None
     last_time = 0
     last_error = 0
+    settings_ack = []
     while True:
         data = view()
         data_no_time = dict(data, now=0)
         if data_no_time != last_sent or time.time() - last_time > HEARTBEAT:
             try:
-                push(worker, data)
+                answer = push(worker, data, settings_ack)
+                settings_ack = []
+                for setting in answer.get("settings", []):
+                    if not isinstance(setting, dict) or not isinstance(setting.get("id"), str):
+                        continue
+                    try:
+                        apply_setting(setting.get("key"), setting.get("value"))
+                    except (TypeError, ValueError):
+                        log("queued setting refused: %s" % str(setting.get("key"))[:40])
+                    settings_ack.append(setting["id"])
                 last_sent = data_no_time
                 last_time = time.time()
             except Exception as e:
@@ -1079,10 +1173,12 @@ def cmd_set_access(team, aud):
 
 def find_place(name):
     """Up to five places with that name, biggest first, from Open-Meteo's place search."""
-    req = urllib.request.Request(PLACE_URL % quote(name), headers={"User-Agent": "agent-terrarium"})
+    if not isinstance(name, str) or not name.strip() or len(name) > PLACE_QUERY_MAX:
+        raise ValueError("invalid place search")
+    req = urllib.request.Request(PLACE_URL % quote(name.strip()), headers={"User-Agent": "agent-terrarium"})
     with urllib.request.urlopen(req, timeout=15) as res:
         found = json.loads(res.read()).get("results") or []
-    return found
+    return found[:5] if isinstance(found, list) else []
 
 
 def place_label(p):
@@ -1162,58 +1258,121 @@ def is_number(text):
 
 
 def cmd_set_weather(name, lat, lon):
-    config = read_config()
-    config["weather"] = {"name": name, "lat": float(lat), "lon": float(lon)}
-    os.makedirs(DATA_DIR, exist_ok=True)
-    with open(CONFIG_FILE, "w") as f:
-        json.dump(config, f)
+    apply_setting("weather", {"name": name, "lat": float(lat), "lon": float(lon)})
     print("Saved. The weather shows within a minute.")
 
 
 def save_config(config):
+    if not isinstance(config, dict):
+        raise TypeError("config must be an object")
     os.makedirs(DATA_DIR, exist_ok=True)
     with open(CONFIG_FILE, "w") as f:
         json.dump(config, f)
     os.chmod(CONFIG_FILE, 0o600)   # it may hold the calendar's secret address
 
 
-def cmd_set_calendar(url):
+SETTINGS_LOCK = __import__("threading").Lock()   # the page, the Worker and the CLI may write at once
+
+
+def apply_setting(key, value):
+    """Validate and save one Mac setting shared by the CLI and the page."""
+    with SETTINGS_LOCK:
+        return _apply_setting(key, value)
+
+
+def _apply_setting(key, value):
     config = read_config()
+    if key == "weather":
+        if value is not None:
+            if not isinstance(value, dict) or set(value) != {"name", "lat", "lon"}:
+                raise ValueError("invalid weather place")
+            name, lat, lon = value["name"], value["lat"], value["lon"]
+            if (not isinstance(name, str) or not name.strip() or len(name) > 100 or
+                    isinstance(lat, bool) or not isinstance(lat, (int, float)) or
+                    isinstance(lon, bool) or not isinstance(lon, (int, float)) or
+                    not (-90 <= lat <= 90) or not (-180 <= lon <= 180)):
+                raise ValueError("invalid weather place")
+            value = {"name": name.strip(), "lat": float(lat), "lon": float(lon)}
+        if value is None:
+            config.pop(key, None)
+        else:
+            config[key] = value
+    elif key == "calendar":
+        if value in (None, "off"):
+            config.pop(key, None)
+        elif (not isinstance(value, str) or len(value) > 2048 or
+              urlsplit(value).scheme.lower() not in ("http", "https", "webcal") or
+              not urlsplit(value).netloc):
+            raise ValueError("invalid calendar address")
+        else:
+            config[key] = {"url": value}
+    elif key == "calendar_countdown":
+        if value is None:
+            config.pop(key, None)
+        elif (not isinstance(value, list) or len(value) > 20 or
+              any(not isinstance(word, str) or not word.strip() or len(word) > 32 for word in value)):
+            raise ValueError("invalid calendar countdown words")
+        else:
+            config[key] = [word.strip() for word in value]
+    elif key in ("github", "nowplaying"):
+        if not isinstance(value, bool):
+            raise ValueError("setting must be on or off")
+        config[key] = value
+    elif key == "workdays":
+        if value is None:
+            config.pop(key, None)
+        elif (not isinstance(value, list) or len(value) > 7 or
+              any(type(day) is not int or day < 0 or day > 6 for day in value) or
+              len(set(value)) != len(value)):
+            raise ValueError("invalid workdays")
+        else:
+            config[key] = sorted(value)
+    elif key == "birthday":
+        if value is None:
+            config.pop(key, None)
+        elif not isinstance(value, str) or not re.fullmatch(r"\d{2}-\d{2}", value):
+            raise ValueError("birthday must be MM-DD")
+        else:
+            try:
+                time.strptime("2000-" + value, "%Y-%m-%d")
+            except ValueError:
+                raise ValueError("birthday must be a real date")
+            config[key] = value
+    else:
+        raise ValueError("unknown setting")
+    save_config(config)
+    return config
+
+
+def cmd_set_calendar(url):
     if url == "off":
-        config.pop("calendar", None)
-        save_config(config)
+        apply_setting("calendar", None)
         print("The calendar is off.")
         return
-    if not url.lower().startswith(("https://", "http://", "webcal://")):
+    try:
+        apply_setting("calendar", url)
+    except ValueError:
         sys.exit("That is not a web link. Use the secret iCal address from your calendar's settings.")
-    config["calendar"] = {"url": url}
-    save_config(config)
     print("Saved. The calendar shows within a minute.")
 
 
 def cmd_set_calendar_countdown(text):
-    config = read_config()
     words = [w for w in text.replace(",", " ").split() if w]
     if not words or words == ["all"]:
-        config.pop("calendar_countdown", None)
+        apply_setting("calendar_countdown", None)
         print("Coming up shows every all-day event.")
     else:
-        config["calendar_countdown"] = words
+        apply_setting("calendar_countdown", words)
         print("Coming up shows all-day events starting with: %s." % ", ".join(words))
-    save_config(config)
 
 
 def cmd_set_github(value):
-    config = read_config()
-    config["github"] = value == "on"
-    save_config(config)
+    apply_setting("github", value == "on")
     print("Saved. Your pull requests show within a few minutes." if value == "on" else "Saved. Pull requests are off.")
 
 
 def cmd_set_nowplaying(value):
-    config = read_config()
-    config["nowplaying"] = value == "on"
-    save_config(config)
+    apply_setting("nowplaying", value == "on")
     print("Saved. What is playing shows within a minute." if value == "on" else "Saved. Now playing is off.")
 
 
@@ -1234,20 +1393,22 @@ def parse_workdays(text):
 
 
 def cmd_set_workdays(text):
-    config = read_config()
     if text.lower() == "all":
-        config.pop("workdays", None)
+        apply_setting("workdays", None)
     else:
         days = parse_workdays(text)
         if not days:
             print("Days not understood. Try mon-fri, sun-thu, mon,wed,fri or all.")
             return
-        config["workdays"] = days
-    os.makedirs(DATA_DIR, exist_ok=True)
-    with open(CONFIG_FILE, "w") as f:
-        json.dump(config, f)
+        apply_setting("workdays", days)
+    config = read_config()
     print("Saved. The week's pace mark moves on %s." % (
         ", ".join(DAYS[d].title() for d in config["workdays"]) if "workdays" in config else "every day"))
+
+
+def cmd_set_birthday(value):
+    apply_setting("birthday", value)
+    print("Saved.")
 
 
 # ---------- install and uninstall ----------
@@ -1452,11 +1613,7 @@ def main():
     elif args[0] == "set-character" and len(args) > 1:
         cmd_set_character(args[1])
     elif args[0] == "set-birthday" and len(args) > 1:
-        config = read_config()
-        config["birthday"] = args[1]  # MM-DD
-        with open(CONFIG_FILE, "w") as f:
-            json.dump(config, f)
-        print("Saved.")
+        cmd_set_birthday(args[1])
     elif args[0] == "set-workdays" and len(args) > 1:
         cmd_set_workdays(" ".join(args[1:]))
     else:
