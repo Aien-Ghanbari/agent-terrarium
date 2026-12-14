@@ -12,6 +12,8 @@
       this.mood = "sleep";
       this.chat = null;
       this.pos = { x: 0, y: 0 };
+      this.ready = false;
+      this.wantMinis = 0;
       this.v = 0;             // goes up whenever he should stop what he is doing
       this.tv = 0;
       this.wakeUp = null;
@@ -65,66 +67,28 @@
     }
     // the top of him standing on the ground, with his feet on its line
     standY() { const g = stripGeo(); return StripMath.standY(g.H, g.ground, this.pet.offsetHeight); }
-    // p moved the least that keeps him and his name tag inside the strip, and
-    // no higher than the top of it nor lower than the ground
+    // p moved the least that keeps him inside the strip (layoutTags() keeps
+    // name tags inside on its own), and between the top and the ground
     inside(p) {
-      const g = stripGeo(), e = this.extra(), w = this.pet.offsetWidth;
-      const x = StripMath.fit(p.x - e, w + 2 * e, g.m, g.W - g.m) + e;
+      const g = stripGeo(), w = this.pet.offsetWidth;
+      const x = StripMath.fit(p.x, w, g.m, g.W - g.m);
       return { x, y: Math.min(this.standY(), Math.max(g.m, p.y)) };
     }
-    // a free spot along the ground, as far as possible from the other babies
+    // his dedicated zone on the strip, disjoint from every other pet and its helpers
+    zone() {
+      const map = computeZones(this.ready ? null : this);
+      return map.get(this) || { zoneLo: 8, zoneHi: stripGeo().W - 8, minX: 8, maxX: Math.max(8, stripGeo().W - 72), helperGap: 5 };
+    }
+    // a spot along the ground strictly inside his own territory
     spot() {
-      const g = stripGeo(), s = this.size(), extra = this.extra(), y = this.standY();
-      const lo = g.m + extra, hi = Math.max(lo, g.W - g.m - extra - s.w);
-      // the spot whose box (pet and name tag) covers the others' boxes least,
-      // and among free ones the one furthest from them
-      let best = null, bestOver = Infinity, bestCost = Infinity, bestGap = -1;
-      for (let i = 0; i < 120; i++) {
-        const p = { x: lo + Math.random() * (hi - lo), y };
-        const { over, gap } = this.crowd(p);
-        const cost = over + this.pathCost(p);
-        if (cost < bestCost - 1 || (Math.abs(cost - bestCost) <= 1 && gap > bestGap)) { bestCost = cost; bestOver = over; bestGap = gap; best = p; }
-      }
-      this.bestOver = bestOver;
-      return best;
+      const z = this.zone(), y = this.standY();
+      return { x: z.minX + Math.random() * Math.max(0, z.maxX - z.minX), y };
     }
-    // how much walking from here to p would go through the others: past one
-    // standing in the way, or across another one's walk. A cost, not a wall,
-    // so now and then two still brush past each other.
-    pathCost(p) {
-      if (!this.pos) return 0;
-      const pw = this.pet.offsetWidth, ph = this.pet.offsetHeight;
-      const a = { x: this.pos.x + pw / 2, y: this.pos.y + ph / 2 }, b = { x: p.x + pw / 2, y: p.y + ph / 2 };
-      let cost = 0;
-      babies.forEach((o) => {
-        if (o === this || o.gone || !o.pos) return;
-        const ow = o.pet.offsetWidth, oh = o.pet.offsetHeight;
-        const r = (pw + ow) / 2 * .9;
-        const c = { x: o.pos.x + ow / 2, y: o.pos.y + oh / 2 };
-        const d = segDist(c, a, b);
-        if (d < r) cost += (r - d) * r * 3;
-        const w = o.route;
-        if (w && w.until > Date.now() && segsCross(a, b, w.a, w.b)) cost += r * r * 2;
-      });
-      return cost;
-    }
-    // how much of the others he would cover standing at p, plus how far
-    // past the strip's edge his name tag would go, and the nearest one's distance
-    // (pad 0: only what really covers, without the room kept around each)
-    crowd(p, pad) {
-      const a = this.box(p), g = stripGeo(), mine = this.parts(p, pad);
-      let over = 0, gap = Infinity;
-      babies.forEach((o) => {
-        if (o === this || o.gone) return;
-        const b = o.box(o.pos), theirs = o.parts(o.pos, pad);
-        // the pet and its caption separately, so one can stand beside another's caption
-        mine.forEach((r) => theirs.forEach((q) => {
-          over += Math.max(0, Math.min(r.x1, q.x1) - Math.max(r.x0, q.x0)) * Math.max(0, Math.min(r.y1, q.y1) - Math.max(r.y0, q.y0));
-        }));
-        gap = Math.min(gap, Math.hypot(a.cx - b.cx, a.cy - b.cy));
-      });
-      over += (Math.max(0, -a.x0) + Math.max(0, a.x1 - g.W)) * (a.y1 - a.y0) * 4;
-      return { over, gap };
+    // whether he is currently outside his dedicated territory
+    needsMove() {
+      if (!this.ready) return false;
+      const z = this.zone();
+      return this.pos.x < z.minX - 0.5 || this.pos.x > z.maxX + 0.5;
     }
     set(x, y, s, ms, ease) {
       this.el.style.transition = ms ? "transform " + ms + "ms " + ease : "none";
@@ -132,25 +96,29 @@
     }
     async walkTo(p, pxPerSecond, legs) {
       p = this.inside(p);
-      const dist = Math.hypot(p.x - this.pos.x, p.y - this.pos.y);
-      if (dist < 2) return;
+      const startX = petNowX(this);
+      const dist = Math.hypot(p.x - startX, p.y - this.pos.y);
+      if (dist < 2) {
+        this.pos = { x: p.x, y: p.y };
+        this.set(p.x, p.y, 1, 0);
+        syncMinisWithMother(this, 0);
+        return;
+      }
       const ms = dist / pxPerSecond * 1000;
       const v = this.v;
-      this.el.classList.toggle("faceL", p.x < this.pos.x - 1);
-      this.el.classList.toggle("faceR", p.x > this.pos.x + 1);
+      this.el.classList.toggle("faceL", p.x < startX - 1);
+      this.el.classList.toggle("faceR", p.x > startX + 1);
       if (legs !== false) this.el.classList.add("walking");
-      this.set(p.x, p.y, 1, ms, "linear");
-      const pw = this.pet.offsetWidth, ph = this.pet.offsetHeight;
-      this.route = { a: { x: this.pos.x + pw / 2, y: this.pos.y + ph / 2 }, b: { x: p.x + pw / 2, y: p.y + ph / 2 }, until: Date.now() + ms };
       this.pos = { x: p.x, y: p.y };
-      this.keepMinis();
+      this.set(p.x, p.y, 1, ms, "linear");
+      syncMinisWithMother(this, ms);
       await this.nap(ms);
       if (v !== this.v && !this.held) {
-        // stopped halfway: stay where he is now
+        // stopped halfway: stop both mother and helpers right where they are
         const m = new DOMMatrix(getComputedStyle(this.el).transform);
         this.set(m.e, m.f, m.a, 0);
         this.pos = { x: m.e, y: m.f };
-        this.route = null;
+        syncMinisWithMother(this, 0);
       }
       this.el.classList.remove("walking", "faceL", "faceR");
     }
@@ -276,7 +244,11 @@
       this.tv = this.v;
       const el = this.el, pw = this.pet.offsetWidth;
       el.classList.add("knocking");
-      await this.walkTo({ x: (stripGeo().W - pw) / 2, y: this.standY() }, speed() * 1.5);
+      const midX = (stripGeo().W - pw) / 2;
+      this.pos = { x: midX, y: this.standY() };
+      babies.forEach((o) => { if (o !== this && !o.gone && !o.held) { o.resettle = true; o.poke(); } });
+      this.pos = { x: petNowX(this), y: this.standY() };
+      await this.walkTo({ x: midX, y: this.standY() }, speed() * 1.5);
       await pause(500);
       for (let round = 0; round < 6 && !breakAcked; round++) {
         for (let i = 0; i < 3 && !breakAcked; i++) {
@@ -311,13 +283,8 @@
       if (this.held || this.petting) { await this.nap(1000); return; }
       if (this.tapped) { const k = this.tapped; this.tapped = null; await this.react(k); return; }
       if (this.resettle) {
-        // the crowd changed or his name tag grew: move if he is in the way
         this.resettle = false;
-        const now = this.crowd(this.pos).over;
-        if (now > 1) {
-          const p = this.spot();
-          if (this.bestOver < now - 1) { await this.walkTo(p, speed()); return; }
-        }
+        if (this.needsMove()) { await this.walkTo(this.spot(), speed()); return; }
       }
       const mood = this.mood;
       const night = isNight();
@@ -350,19 +317,24 @@
     async life() {
       await pause(30);   // his caption is written just after he is made: measure with it
       this.pos = this.spot();
+      this.ready = true;
+      rebalancePets();
       if (Date.now() - loadedAt < 3000 || this.gone) {
         this.set(this.pos.x, this.pos.y, 1, 0);
         this.el.classList.remove("away");
+        if (this.wantMinis > 0) this.setMinis(this.wantMinis);
+        if (typeof layoutTags === "function") layoutTags();
       } else {
         // a new chat's baby walks in from the nearest side of the strip (off its
         // edge, where the strip's overflow hides him, until he is in)
-        const g = stripGeo(), w = this.size().w + 2 * this.extra(), to = this.pos;
+        const g = stripGeo(), w = this.pet.offsetWidth, to = this.pos;
         const x = to.x + w / 2 < g.W / 2 ? -w - 20 : g.W + 20;
         this.set(x, to.y, 1, 0);
         this.el.getBoundingClientRect();
         const ms = Math.abs(to.x - x) / (speed() * 1.3) * 1000;
         this.el.classList.add("away", "walking", to.x < x ? "faceL" : "faceR");
         this.set(to.x, to.y, 1, ms, "linear");
+        if (this.wantMinis > 0) this.setMinis(this.wantMinis);
         this.keepMinis();
         await pause(ms);
         this.el.classList.remove("away", "walking", "faceL", "faceR");
@@ -371,49 +343,55 @@
         try { await this.tick(); } catch (e) { await pause(1000); }
       }
     }
-    // the helpers that follow him around
+    // the helpers that follow him around, flanking him without overlapping
     setMinis(n) {
       const box = this.minis;
       n = Math.min(n, 4);
-      const live = () => box.querySelectorAll(".mini:not(.bye)");
+      this.wantMinis = n;
+      if (!this.ready && n > 0) return;
+      const live = () => Array.from(box.querySelectorAll(".mini:not(.bye)"));
+      let added = false;
       while (live().length < n) {
         const m = document.createElement("div");
         m.className = "mini";
         m.innerHTML = miniSvg();
         const i = live().length;
         m.baby = this;
-        m.pace = .55 + Math.random() * .35;   // each one walks at its own speed
+        m.pace = .75 + Math.random() * .3;   // brisk enough to stay close to mother
         m.querySelector(".m").style.animationDelay = (i * .17) + "s";
         applyStyle(m);
         box.appendChild(m);
-        // start beside him, where he is right now
-        const here = new DOMMatrix(getComputedStyle(this.el).transform);
-        const pw = this.pet.offsetWidth, ph = this.pet.offsetHeight;
-        const at = miniIn(m, here.e + this.pet.offsetLeft + (i % 2 ? .78 : -.08) * pw,
-                          miniY(m, here.f + this.pet.offsetTop, ph, 0));
-        moveMini(m, at.x, at.y, 0);
-        m.next = setTimeout(() => wander(m), 300 + i * 400);
+        added = true;
       }
       while (live().length > n) {
-        const m = live()[live().length - 1];
+        const list = live();
+        const m = list[list.length - 1];
         m.classList.add("bye");
         miniLeaves(m);
       }
+      if (added) {
+        rebalancePets();
+        syncMinisWithMother(this, 0);
+      } else if (live().length) {
+        rebalancePets();
+      }
     }
-    // he is off somewhere: each helper notices a moment later and follows
+    snapMinis() {
+      if (!this.ready) return;
+      syncMinisWithMother(this, 0);
+    }
     keepMinis() {
-      this.minis.querySelectorAll(".mini:not(.bye)").forEach((m) => {
-        clearTimeout(m.next);
-        m.next = setTimeout(() => wander(m), 150 + Math.random() * 900);
-      });
+      if (!this.ready) return;
+      syncMinisWithMother(this, 250);
     }
     // a closed chat's baby walks off the nearest side of the strip
     async remove() {
       this.gone = true;
       this.setMinis(0);
+      rebalancePets();
       this.poke();
       await pause(60);   // let his current walk stop first
-      const g = stripGeo(), w = this.size().w + 2 * this.extra();
+      const g = stripGeo(), w = this.pet.offsetWidth;
       const m = new DOMMatrix(getComputedStyle(this.el).transform);
       const x = m.e + w / 2 < g.W / 2 ? -w - 20 : g.W + 20;
       const ms = Math.abs(x - m.e) / (speed() * 1.5) * 1000;
@@ -425,60 +403,143 @@
       setTimeout(() => this.minis.remove(), 8000);
     }
   }
+  function petNowX(b) {
+    try {
+      const m = new DOMMatrix(getComputedStyle(b.el).transform);
+      if (Number.isFinite(m.e)) return m.e;
+    } catch (e) {}
+    return b.pos ? b.pos.x : 0;
+  }
+  function computeZones(joining) {
+    const g = stripGeo();
+    // every pet counts, placed or not, so the first ones on screen already
+    // leave room for those still arriving
+    const peers = babies.filter((o) => !o.gone && !o.el.classList.contains("close"));
+    // Stable left-to-right order: by current position once placed, by creation index for a brand-new pet.
+    const ordered = peers.slice().sort((a, b) => {
+      if (!a.ready && !b.ready) return babies.indexOf(a) - babies.indexOf(b);
+      if (!a.ready) return 1;
+      if (!b.ready) return -1;
+      const ax = a.held ? a.pos.x : petNowX(a);
+      const bx = b.held ? b.pos.x : petNowX(b);
+      return ax - bx || babies.indexOf(a) - babies.indexOf(b);
+    });
+    const specs = ordered.map((o) => {
+      const pw = o.pet.offsetWidth || 44;
+      const liveMinis = o.minis.querySelectorAll(".mini:not(.bye)");
+      const helpers = Math.max(o.wantMinis || 0, liveMinis.length);
+      const mw = liveMinis.length ? (liveMinis[0].offsetWidth || Math.round(pw * 0.4)) : (pw >= 60 ? 26 : 18);
+      return { pw, helpers, mw };
+    });
+    const petGap = (specs[0] && specs[0].pw >= 60) ? 14 : 8;
+    const helperGap = (specs[0] && specs[0].pw >= 60) ? 6 : 4;
+    const zones = StripMath.petZones(specs, g.m, g.W - g.m, petGap, helperGap);
+    const map = new Map();
+    ordered.forEach((o, i) => map.set(o, zones[i]));
+    return map;
+  }
+  // Nudge any pet (including needs/done/idle) whose position is outside its updated zone.
+  function rebalancePets() {
+    if (knockBusy) return;
+    const map = computeZones(null);
+    map.forEach((z, b) => {
+      if (b.held || !b.ready) return;
+      if (b.pos.x < z.minX - 0.5 || b.pos.x > z.maxX + 0.5) {
+        b.resettle = true;
+        b.poke();
+      }
+    });
+  }
   // where a helper is on the screen right now, even halfway through a walk
   function miniAt(m) {
     const t = new DOMMatrix(getComputedStyle(m).transform);
     return { x: t.e, y: t.f };
   }
-  // walk a helper to (x, y) in pixels at its own pace; 0 pace jumps there
-  function moveMini(m, x, y, pace) {
+  function moveMiniMs(m, x, y, ms) {
     const now = miniAt(m);
-    const dist = Math.hypot(x - now.x, y - now.y);
-    const sec = pace ? Math.max(.4, dist / (speed() * .8 * pace)) : 0;
     if (Math.abs(x - now.x) > 2) m.classList.toggle("faceL", x < now.x);
-    m.style.transition = "opacity .6s" + (sec ? ", transform " + sec + "s linear" : "");
+    m.style.transition = "opacity .6s" + (ms > 0 ? ", transform " + (ms / 1000).toFixed(3) + "s linear" : "");
     m.style.transform = "translate(" + x + "px," + y + "px)";
-    return sec;
   }
-  // a helper's top-left corner, moved the least that keeps it inside the strip
   function miniIn(m, x, y) {
     const g = stripGeo();
     return { x: StripMath.fit(x, m.offsetWidth, 4, g.W - 4), y: StripMath.fit(y, m.offsetHeight, 4, g.H - 4) };
   }
-  // a helper's feet on the same line as its parent's (feet at y 10 in both
-  // pictures), give or take a little, so it never stands on the name below
   function miniY(m, oy, ph, jitter) {
     return oy + ph * 13 / 15 - m.offsetHeight * 13 / 14 + jitter;
   }
-  // walk a helper to a random spot around where its parent is going, then again later
+  // Exact flanking slots around mother's destination `b.pos.x` inside mother's zone.
+  function motherFlankSlots(b, list) {
+    const z = b.zone();
+    const pw = b.pet.offsetWidth || 44;
+    const mw = list[0].offsetWidth || (pw >= 60 ? 26 : 18);
+    const hg = z.helperGap || (mw >= 24 ? 6 : 4);
+    const ox = b.pos.x + b.pet.offsetLeft;
+    const n = list.length;
+    const leftN = Math.ceil(n / 2), rightN = Math.floor(n / 2);
+    const slots = [];
+    for (let k = leftN; k >= 1; k--) {
+      const base = ox - k * (mw + hg);
+      slots.push({ x: base, lo: Math.max(z.zoneLo, base - 3), hi: base });
+    }
+    for (let k = 1; k <= rightN; k++) {
+      const base = ox + pw + hg + (k - 1) * (mw + hg);
+      slots.push({ x: base, lo: base, hi: Math.min(z.zoneHi - mw, base + 3) });
+    }
+    // If ultra-tight fallback left < mw room on one side, use StripMath.helperSlots inside [z.zoneLo, z.zoneHi].
+    const fits = slots.every((s) => s.x >= z.zoneLo - 0.5 && s.x + mw <= z.zoneHi + 0.5 &&
+      (s.x + mw <= ox - 1 || s.x >= ox + pw + 1));
+    if (!fits) {
+      return StripMath.helperSlots(ox, pw, n, mw, Math.max(4, z.zoneLo), Math.min(stripGeo().W - 4, z.zoneHi), [], 2)
+        .slice().sort((a, c) => a.x - c.x);
+    }
+    return slots;
+  }
+  // Move all live helpers of `b` in exact lockstep (`ms` linear) with mother so they
+  // never touch mother during a walk or lag behind near another pet.
+  function syncMinisWithMother(b, ms) {
+    const list = Array.from(b.minis.querySelectorAll(".mini:not(.bye)"));
+    if (!list.length || !b.ready) return;
+    const ph = b.pet.offsetHeight || 44;
+    const oy = b.standY() + b.pet.offsetTop;
+    const mw = list[0].offsetWidth || 26, mh = list[0].offsetHeight || 20;
+    const slots = motherFlankSlots(b, list);
+    list.forEach((m, i) => {
+      clearTimeout(m.next);
+      m.slotIndex = i;
+      const slot = slots[i] || slots[0];
+      const at = miniIn(m, slot.x, miniY(m, oy, ph, 0));
+      m.to = { x0: at.x, x1: at.x + mw, y0: at.y, y1: at.y + mh };
+      moveMiniMs(m, at.x, at.y, ms);
+      m.placed = true;
+      m.next = setTimeout(() => wander(m), ms + 2200 + i * 400 + Math.random() * 2500);
+    });
+  }
+  // Gentle 1-3px idle micro-steps inside the helper's own flanking slot while mother is resting.
   function wander(m) {
     clearTimeout(m.next);
     if (!m.isConnected || m.classList.contains("bye")) return;
     const b = m.baby;
-    const pw = b.pet.offsetWidth, ph = b.pet.offsetHeight;
-    const ox = b.pos.x + b.pet.offsetLeft, oy = b.pos.y + b.pet.offsetTop;
-    // a few spots around him; take the one clear of the other babies and
-    // their helpers (a bump now and then is fine, so close calls still count)
-    const mw = m.offsetWidth, mh = m.offsetHeight;
-    let x, y, least = Infinity;
-    for (let i = 0; i < 8 && least > 0; i++) {
-      let cx = ox + (-.55 + Math.random() * 1.35) * pw;
-      let cy = miniY(m, oy, ph, (-.1 + Math.random() * .13) * ph);
-      // stay fully in the strip
-      ({ x: cx, y: cy } = miniIn(m, cx, cy));
-      const r = { x0: cx, x1: cx + mw, y0: cy, y1: cy + mh };
-      let over = 0;
-      const add = (q, k) => { over += k * Math.max(0, Math.min(r.x1, q.x1) - Math.max(r.x0, q.x0)) * Math.max(0, Math.min(r.y1, q.y1) - Math.max(r.y0, q.y0)); };
-      babies.forEach((o) => { if (o !== b && !o.gone && o.pos) o.parts(o.pos, 0).forEach((q) => add(q, 1)); });
-      document.querySelectorAll(".mini:not(.bye)").forEach((o) => { if (o !== m && o.to) add(o.to, o.baby === b ? .3 : 1); });
-      if (over < least) { least = over; x = cx; y = cy; }
+    if (!b || b.gone || !b.ready) return;
+    if (b.el.classList.contains("walking")) {
+      m.next = setTimeout(() => wander(m), 800);
+      return;
     }
+    const list = Array.from(b.minis.querySelectorAll(".mini:not(.bye)"));
+    const idx = list.indexOf(m);
+    if (idx < 0) return;
+    const slots = motherFlankSlots(b, list);
+    const slot = slots[idx] || slots[0];
+    const ph = b.pet.offsetHeight || 44;
+    const oy = b.standY() + b.pet.offsetTop;
+    const mw = m.offsetWidth || 26, mh = m.offsetHeight || 20;
+    const lo = Math.min(slot.lo, slot.hi), hi = Math.max(slot.lo, slot.hi);
+    const rawX = lo + Math.random() * (hi - lo);
+    const rawY = miniY(m, oy, ph, 0);
+    const { x, y } = miniIn(m, rawX, rawY);
     m.to = { x0: x, x1: x + mw, y0: y, y1: y + mh };
-    // left far behind: hurry a little to catch up
-    const now = miniAt(m);
-    const far = Math.hypot(x - now.x, y - now.y) > 1.5 * pw;
-    const sec = moveMini(m, x, y, m.pace * (far ? 1.4 : 1));
-    m.next = setTimeout(() => wander(m), sec * 1000 + 2500 + Math.random() * 5000);
+    moveMiniMs(m, x, y, 350);
+    m.next = setTimeout(() => wander(m), 2800 + Math.random() * 4000);
   }
   // a finished helper walks off the nearest side of the strip
   function miniLeaves(m) {

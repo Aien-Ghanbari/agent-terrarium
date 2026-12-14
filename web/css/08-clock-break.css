@@ -13,9 +13,9 @@
   .bk-back { stroke: #24262b; }
   .bk-bar { stroke: var(--w-lblue); transition: stroke-dasharray 1s ease, stroke .6s; }
   .w-break[data-mode="knock"] .bk-bar { stroke: var(--w-amber); }
-  .bk-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  .bk-mid b { font-size: 22px; line-height: 24px; font-variant-numeric: tabular-nums; }
-  .bk-mid span { font-size: 10px; color: var(--w-muted); }
+  .bk-mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .bk-mid b { font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .bk-mid span { position: absolute; left: 0; right: 0; top: 79%; transform: translateY(-50%); text-align: center; font-size: 10px; line-height: 1; color: var(--w-muted); }
   .w-break[data-mode="off"] .bk-mid b, .w-break[data-mode="away"] .bk-mid b { color: var(--w-muted); font-size: 18px; }
   .bk-foot { margin-top: auto; font-size: 12px; color: var(--w-muted); white-space: nowrap; }
   .w-break[data-mode="knock"] .bk-foot { color: var(--w-amber); }

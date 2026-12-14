@@ -1,4 +1,4 @@
-  // ---------- widget: Usage ----------
+  // ---------- widgets: Claude and Antigravity usage ----------
   // Two open arcs (week outside, session inside) with pace marks, the legend and,
   // only when the session limit would come before its reset, the forecast. The
   // pure maths sits first so Node can test it: tests/usage.test.js loads this file.
@@ -68,9 +68,10 @@
     };
     const TONE = { green: "var(--w-green)", amber: "var(--w-amber)", red: "var(--w-red)" };
 
-    function build(el) {
+    function build(el, title) {
+      el.classList.add("w-usage");
       const ui = {};
-      ui.lab = div("lab", el); ui.lab.textContent = "Usage";
+      ui.lab = div("lab", el); ui.lab.textContent = title;
       ui.body = div("u-body", el);
       ui.dial = div("u-dial", ui.body);
       const s = svg("svg", { viewBox: "0 0 210 210", role: "img" }, ui.dial);
@@ -102,7 +103,7 @@
       return ui;
     }
 
-    function drawRing(ui, k, facts, color, hide) {
+    function drawRing(ui, k, facts, color) {
       const ring = ui.ring[k];
       if (!ring) return;
       const d = arcDash(facts ? facts.pct : 0, ring.r);
@@ -116,52 +117,84 @@
       } else ring.tick.style.display = "none";
     }
 
-    Terrarium.widget({
+    function registerUsage(opts) {
+      Terrarium.widget({
+        id: opts.id,
+        name: opts.name,
+        sizes: ["l", "m"],
+        needs: opts.needs || null,
+        render(el, raw, size) {
+          if (!el._u || el._u.lab.parentNode !== el) el._u = build(el, opts.name);
+          el.classList.add("w-usage");
+          const ui = el._u;
+          const unpacked = opts.unpack(raw);
+          const usage = unpacked.usage || {};
+          const lost = lostMac();
+          const nowS = Date.now() / 1000;
+          const fresh = freshness(usage, lost, nowS);
+          const five = meterFacts(usage.five_hour, 5 * 3600, true, null, unpacked.history);
+          const week = meterFacts(usage.seven_day, 7 * 86400, false, unpacked.workdays);
+          const big = size === "l";
+
+          el.classList.toggle("u-old", fresh.kind === "lost" || fresh.kind === "none");
+          ui.side.classList.toggle("u-medium", !big);
+          ui.ring.week.back.style.display = ui.ring.week.bar.style.display = big ? "" : "none";
+          if (!big) ui.ring.week.tick.style.display = "none";
+          ui.svg.setAttribute("aria-label", five ? opts.name + " session " + Math.round(five.pct) + " percent" : "No usage");
+
+          const sColor = five ? TONE[five.tone] : "var(--w-green)";
+          const wColor = week && week.tone === "red" ? "var(--w-red)" : "var(--w-blue)";
+          drawRing(ui, "session", five, sColor);
+          if (big) drawRing(ui, "week", week, wColor);
+
+          ui.big.textContent = five ? Math.round(five.pct) + "%" : "--";
+          ui.sessionDot.style.background = sColor;
+          ui.weekDot.style.background = wColor;
+          ui.sessionHead.textContent = "Session " + (five ? Math.round(five.pct) + "%" : "--");
+          ui.weekHead.textContent = "Week " + (week ? Math.round(week.pct) + "%" : "--");
+          ui.sessionReset.textContent = five && five.left != null ? fmtLeft(five.left) : " ";
+          ui.weekReset.textContent = week && week.left != null ? fmtLeft(week.left) : " ";
+
+          const line = fresh.kind === "lost" || !five ? null : forecastLine(five.eta, usage.five_hour.resets, hhmm);
+          ui.fc.textContent = line || "";
+          ui.fc.style.display = line ? "" : "none";
+
+          let note = "";
+          if (fresh.kind === "lost") {
+            note = (lastHeard ? "the Mac is asleep or offline" : "waiting for the Mac") +
+                   (fresh.t ? " · usage as of " + hhmm(fresh.t * 1000) : "");
+          } else if (fresh.kind === "none") note = opts.emptyNote;
+          else if (fresh.kind === "old") note = "usage as of " + hhmm(fresh.t * 1000);
+          ui.note.textContent = note;
+          ui.note.style.display = note ? "" : "none";
+        },
+      });
+    }
+
+    registerUsage({
       id: "usage",
-      name: "Usage",
-      sizes: ["l", "m"],
-      render(el, state, size) {
-        if (!el._u || el._u.lab.parentNode !== el) el._u = build(el);   // a size change empties the tile
-        const ui = el._u;
-        const usage = (state && state.usage) || {};
-        const lost = lostMac();
-        const nowS = Date.now() / 1000;
-        const fresh = freshness(usage, lost, nowS);
-        const five = meterFacts(usage.five_hour, 5 * 3600, true, null);
-        const week = meterFacts(usage.seven_day, 7 * 86400, false, state && state.workdays);
-        const big = size === "l";
+      name: "Claude",
+      emptyNote: "no usage yet · send Claude a message",
+      unpack(state) {
+        return {
+          usage: state && state.usage,
+          history: (state && state.history) || [],
+          workdays: state && state.workdays,
+        };
+      },
+    });
 
-        el.classList.toggle("u-old", fresh.kind === "lost" || fresh.kind === "none");
-        ui.side.classList.toggle("u-medium", !big);
-        ui.ring.week.back.style.display = ui.ring.week.bar.style.display = big ? "" : "none";
-        if (!big) ui.ring.week.tick.style.display = "none";
-        ui.svg.setAttribute("aria-label", five ? "Session " + Math.round(five.pct) + " percent" : "No usage");
-
-        const sColor = five ? TONE[five.tone] : "var(--w-green)";
-        const wColor = week && week.tone === "red" ? "var(--w-red)" : "var(--w-blue)";
-        drawRing(ui, "session", five, sColor);
-        if (big) drawRing(ui, "week", week, wColor);
-
-        ui.big.textContent = five ? Math.round(five.pct) + "%" : "--";
-        ui.sessionDot.style.background = sColor;
-        ui.weekDot.style.background = wColor;
-        ui.sessionHead.textContent = "Session " + (five ? Math.round(five.pct) + "%" : "--");
-        ui.weekHead.textContent = "Week " + (week ? Math.round(week.pct) + "%" : "--");
-        ui.sessionReset.textContent = five && five.left != null ? fmtLeft(five.left) : " ";
-        ui.weekReset.textContent = week && week.left != null ? fmtLeft(week.left) : " ";
-
-        const line = fresh.kind === "lost" || !five ? null : forecastLine(five.eta, usage.five_hour.resets, hhmm);
-        ui.fc.textContent = line || "";
-        ui.fc.style.display = line ? "" : "none";
-
-        let note = "";
-        if (fresh.kind === "lost") {
-          note = (lastHeard ? "the Mac is asleep or offline" : "waiting for the Mac") +
-                 (fresh.t ? " · usage as of " + hhmm(fresh.t * 1000) : "");
-        } else if (fresh.kind === "none") note = "no usage yet · send Claude a message";
-        else if (fresh.kind === "old") note = "usage as of " + hhmm(fresh.t * 1000);
-        ui.note.textContent = note;
-        ui.note.style.display = note ? "" : "none";
+    registerUsage({
+      id: "antigravity",
+      name: "Antigravity",
+      needs: "antigravity",
+      emptyNote: "no usage yet",
+      unpack(ag) {
+        return {
+          usage: ag,
+          history: (ag && ag.history) || [],
+          workdays: (typeof data !== "undefined" && data && data.workdays) || null,
+        };
       },
     });
   })();

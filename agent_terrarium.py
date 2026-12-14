@@ -657,6 +657,16 @@ def view():
         if w and w.get("resets") and w["resets"] < now:
             usage[name] = {"pct": 0, "resets": None}
 
+    antigravity = state.get("antigravity")
+    if isinstance(antigravity, dict) and (antigravity.get("five_hour") or antigravity.get("seven_day")):
+        antigravity = dict(antigravity)
+        for name in ("five_hour", "seven_day"):
+            w = antigravity.get(name)
+            if isinstance(w, dict) and w.get("resets") and w["resets"] < now:
+                antigravity[name] = {"pct": 0, "resets": None}
+    else:
+        antigravity = None
+
     cfg = read_config()
 
     weather = state.get("weather")
@@ -674,10 +684,11 @@ def view():
         calendar = None
 
     mac = state.get("mac")
-    if mac and now - mac.get("t", 0) < 60:
+    if mac and now - mac.get("t", 0) < 10 * 60:
         mac = {"cpu": mac["cpu"], "gpu": mac["gpu"], "heat": mac["heat"],
                "mem": mac.get("mem"), "squeeze": mac.get("squeeze"),
-               "swap": mac.get("swap"), "swapping": mac.get("swapping")}
+               "swap": mac.get("swap"), "swapping": mac.get("swapping"),
+               "t": mac["t"]}
     else:
         mac = None
 
@@ -701,7 +712,8 @@ def view():
             "sizes": config["sizes"], "data": values.get(config["id"]),
         }
 
-    return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac, "battery": battery,
+    return {"mood": mood, "sessions": busy, "usage": usage, "antigravity": antigravity,
+            "now": now, "mac": mac, "battery": battery,
             "air": air, "nowplaying": nowplaying, "disk": disk,
             "chats": chats, "agents": {"recent": recent_chats(state, now, lost), "counts": counts},
             "history": state.get("history", []), "weather": weather, "calendar": calendar,
@@ -1117,7 +1129,7 @@ def app_usage_loop():
 # the first read), WHEN_EMPTY (seconds to wait after None) and WHEN_FAILED
 # (seconds to wait after an error); both default to EVERY.
 
-SOURCES = ("weather", "mac", "battery", "calendar", "prs", "air", "nowplaying", "disk")
+SOURCES = ("weather", "mac", "battery", "calendar", "prs", "air", "nowplaying", "disk", "antigravity")
 
 
 def source_step(name, mod):

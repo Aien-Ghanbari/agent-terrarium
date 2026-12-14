@@ -13,8 +13,7 @@
   let settleTimer = null, lastCount = 0;
   function settle() {
     if (knockBusy || page !== "home") return;
-    babies.filter((b) => !b.gone && !b.held && !b.el.classList.contains("walking"))
-      .forEach((b) => { b.resettle = true; b.poke(); });
+    if (typeof rebalancePets === "function") rebalancePets();
   }
   setInterval(settle, 15000);   // a new name tag can be wider than the last
   function updateBabies(chats) {
@@ -103,4 +102,4 @@
     const shift = StripMath.spreadTags(items, g.m, g.W - g.m, TAG_GAP);
     items.forEach((it, i) => { it.cap.style.translate = Math.round(shift[i]) + "px 0"; });
   }
-  setInterval(layoutTags, 150);
+  setInterval(layoutTags, 80);

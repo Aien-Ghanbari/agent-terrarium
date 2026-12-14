@@ -54,7 +54,8 @@
       b.pos = { x: b.pos.x, y: b.standY() };
       b.set(b.pos.x, b.pos.y, 1, 200, "ease-in");
       b.el.classList.add("plop");
-      setTimeout(() => b.el.classList.remove("plop"), 500);
+      setTimeout(() => { b.el.classList.remove("plop"); if (typeof settle === "function") settle(); }, 500);
+      b.keepMinis();
       b.poke();
       return;
     }

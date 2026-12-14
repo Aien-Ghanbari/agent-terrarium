@@ -78,16 +78,29 @@
     function drawAddList() {
       if (!addList) return;
       addList.textContent = "";
-      const layout = Terrarium.grid.load(kind());
+      const k = kind(), layout = Terrarium.grid.load(k);
       const defs = definitions();
+      const shownIds = new Set(Array.from(gridRoot().querySelectorAll(".tile")).map((el) => el.dataset.id));
       defs.forEach((w) => {
         const hidden = Object.prototype.hasOwnProperty.call(layout.hidden, w.id) ? layout.hidden[w.id] : !w.on;
-        if (!hidden) return;
+        const onGrid = shownIds.has(w.id);
+        if (!hidden && onGrid) return;
+        const hasData = available(w, typeof data === "undefined" ? null : data);
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = w.name + (available(w, typeof data === "undefined" ? null : data) ? "" : " · no data yet");
+        button.textContent = w.name + (!hasData ? " · no data yet" : (!hidden && !onGrid ? " · tap to fit or make room" : ""));
         button.addEventListener("click", () => {
-          persist(Terrarium.grid.add(Terrarium.grid.load(kind()), w.id, defs, Terrarium.grid.GRIDS[kind()]));
+          const grid = Terrarium.grid.GRIDS[kind()];
+          let next = Terrarium.grid.add(Terrarium.grid.load(kind()), w.id, defs, grid);
+          const placed = Terrarium.grid.place(Terrarium.grid.resolve(next, defs.filter((d) => available(d, typeof data === "undefined" ? null : data))), grid).placed;
+          if (!placed.some((p) => p.id === w.id)) {
+            for (const sz of w.sizes) {
+              const tried = Terrarium.grid.resize(next, w.id, sz, defs, grid);
+              const out = Terrarium.grid.place(Terrarium.grid.resolve(tried, defs.filter((d) => available(d, typeof data === "undefined" ? null : data))), grid).placed;
+              if (out.some((p) => p.id === w.id)) { next = tried; break; }
+            }
+          }
+          persist(next);
           drawAddList();
         });
         addList.appendChild(button);
@@ -104,29 +117,35 @@
       tile.classList.add("wiggle");
       const tools = document.createElement("div");
       tools.className = "tile-edit-tools";
+      const def = definitions().find((w) => w.id === tile.dataset.id);
       const hide = document.createElement("button");
       hide.type = "button";
+      hide.className = "tile-hide";
       hide.textContent = "−";
-      hide.setAttribute("aria-label", "Hide " + (definitions().find((w) => w.id === tile.dataset.id) || {}).name);
+      hide.setAttribute("aria-label", "Hide " + (def || {}).name);
       hide.addEventListener("click", (event) => {
         event.stopPropagation();
         const k = kind(), defs = definitions();
         persist(Terrarium.grid.hide(Terrarium.grid.load(k), tile.dataset.id, true, defs, Terrarium.grid.GRIDS[k]));
       });
-      const resize = document.createElement("button");
-      resize.type = "button";
-      resize.textContent = "Size";
-      resize.setAttribute("aria-label", "Change size");
-      resize.addEventListener("click", (event) => {
-        event.stopPropagation();
-        const k = kind(), defs = definitions(), w = defs.find((x) => x.id === tile.dataset.id);
-        if (!w || w.sizes.length < 2) return;
-        const current = Terrarium.grid.load(k).sizes[w.id] || w.sizes[0];
-        const i = w.sizes.indexOf(current);
-        persist(Terrarium.grid.resize(Terrarium.grid.load(k), w.id, w.sizes[(i + 1) % w.sizes.length],
-          defs, Terrarium.grid.GRIDS[k]));
-      });
-      tools.append(hide, resize);
+      tools.appendChild(hide);
+      if (!def || def.sizes.length > 1) {
+        const resize = document.createElement("button");
+        resize.type = "button";
+        resize.className = "tile-size";
+        resize.textContent = "Size";
+        resize.setAttribute("aria-label", "Change size");
+        resize.addEventListener("click", (event) => {
+          event.stopPropagation();
+          const k = kind(), defs = definitions(), w = defs.find((x) => x.id === tile.dataset.id);
+          if (!w || w.sizes.length < 2) return;
+          const current = Terrarium.grid.load(k).sizes[w.id] || w.sizes[0];
+          const i = w.sizes.indexOf(current);
+          persist(Terrarium.grid.resize(Terrarium.grid.load(k), w.id, w.sizes[(i + 1) % w.sizes.length],
+            defs, Terrarium.grid.GRIDS[k]));
+        });
+        tools.appendChild(resize);
+      }
       tile.appendChild(tools);
     }
 

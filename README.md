@@ -98,7 +98,8 @@ never shows an empty Battery tile.
 
 | Widget | Sizes | What it shows |
 |---|---|---|
-| Usage | large, medium | the 5-hour and weekly limits as two open arcs, the time until each resets, and a thin mark where an even pace would be; when you are on track to run out before the reset, a line says around when |
+| Claude | large, medium | Claude's 5-hour and weekly limits as two open arcs, the time until each resets, and a thin mark where an even pace would be; when you are on track to run out before the reset, a line says around when |
+| Antigravity | large, medium | Antigravity's Gemini 5-hour and weekly limits in the same two-arc view, read with `agy usage` when `agy` is installed |
 | Agents | large, medium | every chat as a row: its pet, its title, what it is doing and for how long. Needs you comes first, in amber. With no chats it lists the ones that finished last |
 | Clock | small | time, weekday, date |
 | Weather | small, medium | now, high and low, rain coming; medium adds the next hours. Needs a [place](#weather) |
