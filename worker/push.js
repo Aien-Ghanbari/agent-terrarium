@@ -16,14 +16,18 @@ export default {
     if (!(await tokenOk(request, env))) return new Response("no", { status: 401 });
 
     const body = await request.text();
-    if (body.length > MAX_PUSH) return new Response("too big", { status: 413 });
+    if (new TextEncoder().encode(body).length > MAX_PUSH) return new Response("too big", { status: 413 });
     try {
       JSON.parse(body);
     } catch {
       return new Response("bad json", { status: 400 });
     }
     const room = env.ROOM.get(env.ROOM.idFromName("main"));
-    return room.fetch("https://room/push", { method: "POST", body });
+    const response = await room.fetch("https://room/push", { method: "POST", body });
+    return new Response(response.body, {
+      status: response.status,
+      headers: { "content-type": response.headers.get("content-type") || "application/json" },
+    });
   },
 };
 
