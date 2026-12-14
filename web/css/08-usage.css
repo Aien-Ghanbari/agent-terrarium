@@ -1,0 +1,28 @@
+  /* ---------- widget: Usage ---------- */
+  .tile[data-id="usage"] { gap: 10px; }
+  .u-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  .u-dial { flex: 1 1 0; min-height: 0; position: relative; container-type: size; display: flex; justify-content: center; }
+  .u-dial svg { height: 100%; width: auto; aspect-ratio: 1; max-width: 100%; display: block; }
+  .u-back { opacity: .16; }
+  .u-bar { transition: stroke-dasharray 1s ease, stroke .6s; }
+  .u-tick { stroke: var(--w-text); }
+  .u-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .u-big { font-size: min(19cqh, 19cqw); font-weight: 800; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .u-word { font-size: min(6.8cqh, 6.8cqw); color: var(--w-muted); margin-top: 4px; }
+  .u-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .u-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .u-head { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .u-dot { width: 9px; height: 9px; border-radius: 5px; flex: none; }
+  .u-reset { font-size: 12px; color: var(--w-muted); margin-top: 3px; white-space: nowrap; }
+  .u-fc {
+    background: rgba(240, 180, 76, .14); border-radius: 14px; padding: 10px 12px;
+    font-size: 13px; line-height: 18px; color: #f0c675;
+  }
+  .u-note { font-size: 11px; color: var(--w-grey); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile.u-old .u-dial, .tile.u-old .u-legend { opacity: .45; }
+  /* medium: the arc on the left, legend (one column) on the right */
+  .tile.m[data-id="usage"] .u-body { flex-direction: row; align-items: center; gap: 16px; }
+  .tile.m[data-id="usage"] .u-dial { flex: 0 0 auto; height: 100%; aspect-ratio: 1; }
+  .tile.m[data-id="usage"] .u-side { flex: 1 1 0; justify-content: center; }
+  .tile.m[data-id="usage"] .u-legend { grid-template-columns: 1fr; gap: 8px; }
+  .tile.m[data-id="usage"] .u-fc { font-size: 12px; line-height: 16px; padding: 7px 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
