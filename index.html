@@ -547,6 +547,74 @@
   .w-mac[data-size="s"] .dial { flex-basis: 40%; max-width: 44%; font-size: 11px; }
   .w-mac .dial { text-transform: capitalize; }
   .w-mac .dial .word { text-transform: lowercase; }
+  /* ---------- page-only widgets: Saying, Sun & moon, Focus, World clock, Countdown ---------- */
+
+  /* Saying (s, m) */
+  .w-saying { justify-content: space-between; }
+  .sy-text {
+    margin: auto 0; font-size: 14px; line-height: 1.38; font-weight: 500;
+    color: var(--w-text); letter-spacing: -.01em;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden;
+  }
+  .w-saying.m .sy-text { font-size: 19px; line-height: 1.35; -webkit-line-clamp: 4; }
+  .sy-foot { font-size: 12px; color: var(--w-muted); min-height: 15px; }
+  #widgets.narrow .w-saying .sy-text { font-size: 13px; line-height: 1.32; }
+  #widgets.narrow .w-saying.m .sy-text { font-size: 17px; }
+
+  /* Sun and moon (s) */
+  .w-sunmoon { justify-content: space-between; }
+  .sm-moon { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .sm-disc { fill: #24262b; }
+  .sm-lit { fill: var(--w-text); }
+  .sm-meta { min-width: 0; }
+  .sm-phase { font-size: 13px; font-weight: 600; color: var(--w-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sm-illum { font-size: 11px; color: var(--w-muted); }
+  .sm-times { display: flex; flex-direction: column; gap: 3px; margin: auto 0; }
+  .sm-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+  .sm-k { color: var(--w-muted); }
+  .sm-v { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sm-foot { font-size: 12px; color: var(--w-amber); white-space: nowrap; }
+  #widgets.narrow .sm-moon { gap: 8px; }
+  #widgets.narrow .sm-row { font-size: 12px; }
+
+  /* Focus (s) */
+  .w-focus { align-items: center; cursor: pointer; }
+  .w-focus .lab { align-self: flex-start; }
+  .fc-dial { position: relative; flex: 0 1 76px; width: 76px; max-width: 100%; aspect-ratio: 1; margin-top: 8px; min-height: 0; }
+  .fc-dial svg { display: block; width: 100%; height: 100%; }
+  .fc-back, .fc-bar { fill: none; stroke-width: 9; stroke-linecap: round; }
+  .fc-back { stroke: #24262b; }
+  .fc-bar { stroke: var(--w-blue); transition: stroke-dasharray .5s ease, stroke .4s; }
+  .w-focus[data-mode="done"] .fc-bar { stroke: var(--w-green); }
+  .fc-mid { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  .fc-mid b { font-size: 16px; line-height: 20px; font-variant-numeric: tabular-nums; }
+  .w-focus[data-mode="idle"] .fc-mid b { color: var(--w-muted); }
+  .w-focus[data-mode="done"] .fc-mid b { color: var(--w-green); }
+  .fc-foot { margin-top: auto; font-size: 12px; color: var(--w-muted); white-space: nowrap; }
+  .w-focus[data-mode="run"] .fc-foot { color: var(--w-blue); }
+  .w-focus[data-mode="done"] .fc-foot { color: var(--w-green); }
+
+  /* World clock (s) */
+  .w-world { justify-content: space-between; }
+  .wc-city { font-size: 13px; font-weight: 600; color: var(--w-blue); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wc-time { font-size: 38px; font-weight: 700; letter-spacing: -.03em; line-height: 42px; font-variant-numeric: tabular-nums; margin: auto 0; }
+  .wc-date { font-size: 12px; color: var(--w-text); }
+  .wc-diff { font-size: 12px; color: var(--w-muted); }
+  #widgets.narrow .wc-time { font-size: 34px; line-height: 38px; }
+
+  /* Countdown (s) */
+  .w-countdown { justify-content: space-between; }
+  .cd-body { margin: auto 0; }
+  .cd-title { font-size: 14px; font-weight: 600; color: var(--w-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cd-big { display: flex; align-items: baseline; gap: 5px; margin-top: 4px; }
+  .cd-big b { font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 38px; font-variant-numeric: tabular-nums; color: var(--w-amber); }
+  .cd-big span { font-size: 13px; color: var(--w-muted); }
+  .cd-date { font-size: 12px; color: var(--w-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-countdown[data-state="today"] .cd-big b { color: var(--w-green); font-size: 28px; }
+  .w-countdown[data-state="past"] .cd-big b { color: var(--w-muted); }
+  .w-countdown[data-state="empty"] .cd-title { color: var(--w-muted); font-weight: 500; }
+  .w-countdown[data-state="empty"] .cd-big b { color: var(--w-grey); font-size: 28px; }
+  #widgets.narrow .cd-big b { font-size: 30px; line-height: 34px; }
   /* ---------- More widgets (Mac-backed): Air, Now playing, Disk ---------- */
 
   /* Air (s, m) */
@@ -3175,6 +3243,111 @@
     setInterval(() => paint(Date.now()), 1000);
     window.careLastEvent = Date.now();
   }
+  // ---------- original daily sayings (about 100) ----------
+  // Written for this project: calm, a bit witty, about work, rest and small wins.
+  const SAYINGS = [
+    "Small commits still move the mountain.",
+    "A half-hour walk fixes bugs that an hour of staring will not.",
+    "Finish one quiet thing before opening three loud ones.",
+    "The tea goes cold fastest when the code finally compiles.",
+    "Save your cleverness for tomorrow; make today readable.",
+    "Rest is part of the build, not time stolen from it.",
+    "If the test is flaky, the bug is already introducing itself.",
+    "One tidy function beats five smart shortcuts.",
+    "Close two tabs and notice how much lighter the afternoon feels.",
+    "A slow morning often buys a calm evening.",
+    "Leave a note for your future self; they forget faster than you think.",
+    "Done ugly and working is two steps ahead of perfect in your head.",
+    "Do not debug on an empty stomach.",
+    "Every clean refactor begins by deleting something you liked yesterday.",
+    "Let the hard problem sit overnight; sleep has better instincts.",
+    "Small wins compound faster when you actually notice them.",
+    "Ten minutes of reading the error beats an hour of guessing.",
+    "Make the default path easy and the edge cases honest.",
+    "Stretch your shoulders before you blame the keyboard.",
+    "A boring deployment is the finest kind of excitement.",
+    "Name things plainly so nobody has to play detective.",
+    "Stopping on time is a skill, not an accident.",
+    "Good tools stay out of the way until you really need them.",
+    "Write the simple version first; complexity finds you soon enough.",
+    "A quiet desk is half a solved problem.",
+    "Celebrate the tiny fix; it saved someone's Tuesday.",
+    "Drink water before opening another terminal window.",
+    "Clear logs are kindness wearing a plain coat.",
+    "Do not optimise a loop that runs once a week.",
+    "Even the longest week ends on Friday.",
+    "Step back far enough and the knot looks like a thread.",
+    "Two short breaks beat one long collapse.",
+    "Keep the main path straight and the corners gentle.",
+    "A fresh mug of coffee is a legitimate debugging strategy.",
+    "Say no to one extra feature and keep the rest crisp.",
+    "Nothing teaches patience like waiting on a slow test suite.",
+    "If it feels too fragile to touch, it is asking to be simplified.",
+    "Tomorrow's sprint starts better if you close your laptop on time.",
+    "The best line of code today might be the one you removed.",
+    "Work steadily; urgency is rarely as urgent as it sounds.",
+    "Let the background task finish without watching the spinner.",
+    "A little order in the morning leaves room for luck in the afternoon.",
+    "Kindness in a code review costs two extra words and saves an hour.",
+    "When everything feels stuck, check the obvious assumption first.",
+    "Small steps in the right direction still count as travel.",
+    "Put the phone face down for twenty minutes and watch time stretch.",
+    "Clean up one rough edge while you are already in the neighbourhood.",
+    "Quiet progress rarely makes noise until it is finished.",
+    "Read what the code does, not what you hoped it would do.",
+    "There is no prize for staying tired.",
+    "One green check mark at a time.",
+    "Tidy notes turn a messy Friday into an easy Monday.",
+    "The hardest part of the task is usually the first three minutes.",
+    "Do not carry today's unfinished list into dinner.",
+    "Simple shapes age better than clever tricks.",
+    "Look out a window for a minute; your eyes were made for distance.",
+    "A small tool that works every day is worth ten grand plans.",
+    "Slow down enough to catch the typo before it catches you.",
+    "Keep your promises small enough to keep comfortably.",
+    "Most mysteries shrink to ordinary facts once you print them.",
+    "Good pacing feels a little too calm while you are doing it.",
+    "Finish the edge case now while the context is still warm.",
+    "Rested hands make fewer mistakes than hurried ones.",
+    "An honest estimate is kinder than a heroic guess.",
+    "One thing at a time is still the fastest queue.",
+    "Pause when the fix starts needing a fix of its own.",
+    "Ship the solid piece; polish can visit tomorrow.",
+    "Give the problem a plain name and half the fog lifts.",
+    "Light work still counts on heavy days.",
+    "Put one thing back where it belongs before you go.",
+    "A calm tone travels further than a loud alarm.",
+    "Check the basics twice before inventing a theory.",
+    "Every big project is just small afternoons stacked together.",
+    "Eat lunch away from the screen when you can.",
+    "Let yesterday's false start stay yesterday.",
+    "Clarity is politeness to the next person reading this.",
+    "Notice what worked today before hunting for what did not.",
+    "A five-minute tidy at five o'clock is a gift at nine.",
+    "Wait for the full picture before rearranging the room.",
+    "Steady beats frantic over any distance.",
+    "Even tiny improvements stay useful for years.",
+    "Drop the extra weight from the plan before you start walking.",
+    "Quietly reliable is better than briefly impressive.",
+    "Let a good enough solution earn its keep.",
+    "Breathe out before reading the stack trace.",
+    "You do not need to solve next month before noon.",
+    "Small victories keep the wheels oiled.",
+    "If a function needs a speech to explain it, split it in two.",
+    "Warm light and a clear desk make hard work softer.",
+    "Verify once, sleep better twice.",
+    "Keep the sharp edges tucked away.",
+    "Take the stairs, grab some air, come back sharper.",
+    "Not every idea needs to become a project this week.",
+    "Trust small habits more than sudden bursts.",
+    "A clean slate is nice, but a working checkpoint is nicer.",
+    "Let the evening be genuinely off duty.",
+    "One honest question saves three wrong turns.",
+    "Stay curious, keep it light, finish cleanly.",
+    "Make room for the unexpected win.",
+    "Good work leaves energy left for living.",
+  ];
+  if (typeof module !== "undefined") module.exports = SAYINGS;
   // ---------- widget: Agents ----------
   // One row per chat: its pet's colour and face, its title, what it is doing and
   // for how long. The pure part (order, truncation, the words) sits first so Node
@@ -3882,6 +4055,99 @@
       },
     });
   }
+  // ---------- widget: Countdown (s) ----------
+  // Days until a named date from localStorage `terrarium-countdown` as
+  // {"title","date"}. Shows a calm empty state when unset.
+  const CountdownMath = (function () {
+    const KEY = "terrarium-countdown";
+    const MONTHS = ["January", "February", "March", "April", "May", "June",
+                    "July", "August", "September", "October", "November", "December"];
+
+    function parseDay(iso) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof iso === "string" ? iso.trim() : "");
+      if (!m) return null;
+      const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+      const check = new Date(y, mo - 1, d);
+      if (check.getFullYear() !== y || check.getMonth() !== mo - 1 || check.getDate() !== d) return null;
+      return { y, m: mo, d };
+    }
+
+    function readSaved(storage) {
+      try {
+        const s = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+        if (!s) return null;
+        const raw = JSON.parse(s.getItem(KEY) || "null");
+        return raw && typeof raw === "object" ? raw : null;
+      } catch (e) { return null; }
+    }
+
+    function calc(entry, nowMs) {
+      if (!entry || typeof entry !== "object") return { empty: true };
+      const parsed = parseDay(entry.date);
+      if (!parsed) return { empty: true };
+      const title = typeof entry.title === "string" ? entry.title.trim() : "";
+      const now = new Date(nowMs);
+      const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      const targetUtc = Date.UTC(parsed.y, parsed.m - 1, parsed.d);
+      const days = Math.round((targetUtc - todayUtc) / 86400000);
+      const abs = Math.abs(days);
+      const status = days > 0 ? "future" : days === 0 ? "today" : "past";
+      const num = days === 0 ? "Today" : String(abs);
+      const unit = days === 0 ? "" : abs === 1 ? (days > 0 ? "day" : "day ago") : (days > 0 ? "days" : "days ago");
+      const dateLabel = parsed.d + " " + MONTHS[parsed.m - 1] + (parsed.y !== now.getFullYear() ? " " + parsed.y : "");
+      return { empty: false, title: title || "Countdown", days, num, unit, dateLabel, status };
+    }
+
+    const api = { KEY, parseDay, readSaved, calc };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
+
+  if (typeof Terrarium !== "undefined") {
+    Terrarium.widget({
+      id: "countdown",
+      name: "Countdown",
+      sizes: ["s"],
+      on: false,
+      render(el) {
+        let ref = el._cd;
+        if (!ref || !el.contains(ref.body)) {
+          el.textContent = "";
+          el.classList.add("w-countdown");
+          const lab = document.createElement("div");
+          lab.className = "lab";
+          lab.textContent = "Countdown";
+          const body = document.createElement("div");
+          body.className = "cd-body";
+          const title = document.createElement("div");
+          title.className = "cd-title";
+          const big = document.createElement("div");
+          big.className = "cd-big";
+          const num = document.createElement("b");
+          const unit = document.createElement("span");
+          big.append(num, unit);
+          const date = document.createElement("div");
+          date.className = "cd-date";
+          body.append(title, big);
+          el.append(lab, body, date);
+          ref = el._cd = { body, title, num, unit, date };
+        }
+        const c = CountdownMath.calc(CountdownMath.readSaved(), Date.now());
+        el.dataset.state = c.empty ? "empty" : c.status;
+        if (c.empty) {
+          ref.title.textContent = "No date set";
+          ref.num.textContent = "–";
+          ref.unit.textContent = "";
+          ref.date.textContent = "Set in Settings";
+        } else {
+          ref.title.textContent = c.title;
+          ref.num.textContent = c.num;
+          ref.unit.textContent = c.unit;
+          ref.date.textContent = c.dateLabel;
+        }
+      },
+    });
+  }
   // ---------- the Disk widget: free space on the Mac's disk (s) ----------
   // The pure part touches no page, so Node can test it: tests/disk.test.js
   // loads this file. data.disk is { free, total, pct, t } from sources/disk.py.
@@ -3964,6 +4230,145 @@
         ref.foot.textContent = DiskMath.line(d, old);
       },
     });
+  }
+  // ---------- widget: Focus (s) ----------
+  // A 25-minute focus timer: tap to start, tap to stop. State stays in
+  // localStorage so a reload keeps the count going.
+  const FocusMath = (function () {
+    const DEFAULT_MINS = 25;
+    const KEY = "terrarium-focus";
+    const pad = (n) => (n < 10 ? "0" : "") + n;
+
+    function readSaved(storage) {
+      try {
+        const s = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+        if (!s) return null;
+        const raw = JSON.parse(s.getItem(KEY) || "null");
+        if (!raw || typeof raw !== "object") return null;
+        if (typeof raw.end !== "number" || !isFinite(raw.end) || raw.end <= 0) return null;
+        const mins = typeof raw.mins === "number" && isFinite(raw.mins) && raw.mins > 0 ? raw.mins : DEFAULT_MINS;
+        return { end: raw.end, mins };
+      } catch (e) { return null; }
+    }
+
+    function writeSaved(val, storage) {
+      try {
+        const s = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+        if (!s) return;
+        if (val) s.setItem(KEY, JSON.stringify(val));
+        else s.removeItem(KEY);
+      } catch (e) {}
+    }
+
+    function formatClock(ms) {
+      const sec = Math.max(0, Math.ceil(ms / 1000));
+      return pad(Math.floor(sec / 60)) + ":" + pad(sec % 60);
+    }
+
+    // Current view state: { mode: "idle" | "run" | "done", leftMs, progress (0..1), text, mins }.
+    function state(saved, nowMs, defaultMins) {
+      const fallback = typeof defaultMins === "number" && defaultMins > 0 ? defaultMins : DEFAULT_MINS;
+      const mins = saved && saved.mins > 0 ? saved.mins : fallback;
+      const total = mins * 60000;
+      if (!saved || !saved.end) {
+        return { mode: "idle", leftMs: total, progress: 0, text: formatClock(total), mins };
+      }
+      const left = saved.end - nowMs;
+      if (left <= 0) return { mode: "done", leftMs: 0, progress: 1, text: "00:00", mins };
+      return {
+        mode: "run",
+        leftMs: left,
+        progress: Math.max(0, Math.min(1, 1 - left / total)),
+        text: formatClock(left),
+        mins,
+      };
+    }
+
+    // Next stored value after a tap: starts when idle, stops when running or done.
+    function toggle(saved, nowMs, defaultMins) {
+      if (saved && saved.end) return null;
+      const mins = typeof defaultMins === "number" && defaultMins > 0 ? defaultMins : DEFAULT_MINS;
+      return { end: nowMs + mins * 60000, mins };
+    }
+
+    const api = { DEFAULT_MINS, KEY, readSaved, writeSaved, formatClock, state, toggle };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
+
+  if (typeof Terrarium !== "undefined") {
+    (function () {
+      const SVGNS = "http://www.w3.org/2000/svg";
+      function fcSvg(parent, tag, attrs) {
+        const n = document.createElementNS(SVGNS, tag);
+        for (const k in attrs) n.setAttribute(k, attrs[k]);
+        parent.appendChild(n);
+        return n;
+      }
+
+      let ref = null;
+      let timer = null;
+
+      function stopTick() {
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+
+      function drawFocus() {
+        if (!ref || !ref.el.isConnected) { stopTick(); return; }
+        const s = FocusMath.state(FocusMath.readSaved(), Date.now());
+        ref.el.dataset.mode = s.mode;
+        const fill = s.mode === "run" ? Math.max(0.5, s.progress * 100) : s.mode === "done" ? 100 : 0;
+        ref.bar.setAttribute("stroke-dasharray", fill + " 100");
+        ref.big.textContent = s.mode === "done" ? "Done" : s.text;
+        ref.foot.textContent = s.mode === "run" ? "tap to stop" : s.mode === "done" ? "tap to reset" : "tap to start";
+        if (s.mode === "run" && !timer) {
+          timer = setInterval(drawFocus, 1000);
+        } else if (s.mode !== "run") {
+          stopTick();
+        }
+      }
+
+      Terrarium.widget({
+        id: "focus",
+        name: "Focus",
+        sizes: ["s"],
+        on: false,
+        render(el) {
+          if (!el._fc || !el.contains(el._fc.dial)) {
+            el.textContent = "";
+            el.classList.add("w-focus");
+            const lab = document.createElement("div");
+            lab.className = "lab";
+            lab.textContent = "Focus";
+            const dial = document.createElement("div");
+            dial.className = "fc-dial";
+            const svg = fcSvg(dial, "svg", { viewBox: "0 0 100 100", "aria-hidden": "true" });
+            const arc = "M21.7 78.3 A40 40 0 1 1 78.3 78.3";
+            fcSvg(svg, "path", { d: arc, class: "fc-back" });
+            const bar = fcSvg(svg, "path", { d: arc, class: "fc-bar", pathLength: 100, "stroke-dasharray": "0 100" });
+            const mid = document.createElement("div");
+            mid.className = "fc-mid";
+            const big = document.createElement("b");
+            mid.appendChild(big);
+            dial.appendChild(mid);
+            const foot = document.createElement("div");
+            foot.className = "fc-foot";
+            el.append(lab, dial, foot);
+            if (!el._fcClick) {
+              el._fcClick = true;
+              el.addEventListener("click", () => {
+                const next = FocusMath.toggle(FocusMath.readSaved(), Date.now());
+                FocusMath.writeSaved(next);
+                drawFocus();
+              });
+            }
+            el._fc = { el, dial, bar, big, foot };
+          }
+          ref = el._fc;
+          drawFocus();
+        },
+      });
+    })();
   }
   // ---------- the Mac widget: CPU, GPU, memory and heat, and the swap note ----------
   // The pure part (the swap note, the old-data test) touches no page, so Node
@@ -4216,6 +4621,194 @@
         ref.foot.textContent = PrsMath.foot(d.t, old, rows.length);
       },
     });
+  }
+  // ---------- widget: Saying (s, m) ----------
+  // A new original saying each day, chosen by local calendar date.
+  // The pure part touches no page so Node can test it.
+  const SayingMath = (function () {
+    const MONTHS = ["January", "February", "March", "April", "May", "June",
+                    "July", "August", "September", "October", "November", "December"];
+
+    // Whole days since 1970-01-01 for the local calendar date of ms (DST-safe).
+    function dayIndex(ms) {
+      const d = new Date(ms);
+      return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+    }
+
+    // One saying from `list` for the calendar date of `ms`.
+    function pick(list, ms) {
+      if (!Array.isArray(list) || !list.length) return "";
+      const idx = ((dayIndex(ms) % list.length) + list.length) % list.length;
+      return String(list[idx] || "");
+    }
+
+    // Combine built-in sayings with any user-added lines (one per string).
+    function combined(base, extra) {
+      const out = Array.isArray(base) ? base.slice() : [];
+      if (Array.isArray(extra)) {
+        extra.forEach((s) => {
+          if (typeof s === "string" && s.trim()) out.push(s.trim());
+        });
+      }
+      return out;
+    }
+
+    function dateLabel(ms) {
+      const d = new Date(ms);
+      return d.getDate() + " " + MONTHS[d.getMonth()];
+    }
+
+    const api = { dayIndex, pick, combined, dateLabel };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
+
+  if (typeof Terrarium !== "undefined") {
+    (function () {
+      function extraLines() {
+        try {
+          const raw = localStorage.getItem("terrarium-sayings");
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+      }
+
+      Terrarium.widget({
+        id: "saying",
+        name: "Saying",
+        sizes: ["s", "m"],
+        on: false,
+        render(el, _data, size) {
+          let ref = el._sy;
+          if (!ref || ref.size !== size || !el.contains(ref.lab)) {
+            el.textContent = "";
+            el.classList.add("w-saying");
+            const lab = document.createElement("div");
+            lab.className = "lab";
+            lab.textContent = "Saying";
+            const text = document.createElement("div");
+            text.className = "sy-text";
+            const foot = document.createElement("div");
+            foot.className = "sy-foot";
+            el.append(lab, text, foot);
+            ref = el._sy = { size, lab, text, foot };
+          }
+          const now = Date.now();
+          const base = typeof SAYINGS !== "undefined" ? SAYINGS : [];
+          const list = SayingMath.combined(base, extraLines());
+          ref.text.textContent = SayingMath.pick(list, now);
+          ref.foot.textContent = size === "m" ? SayingMath.dateLabel(now) : "";
+        },
+      });
+    })();
+  }
+  // ---------- widget: Sun and moon (s) ----------
+  // Sunrise, sunset and day length from data.weather.sun, plus the moon phase
+  // worked out on the page. The pure part touches no page so Node can test it.
+  const SunMoonMath = (function () {
+    const SYNODIC = 29.530588853;
+    const EPOCH = Date.UTC(2000, 0, 6, 18, 14, 0);   // reference new moon
+    const PHASES = [
+      "New moon", "Waxing crescent", "First quarter", "Waxing gibbous",
+      "Full moon", "Waning gibbous", "Last quarter", "Waning crescent",
+    ];
+
+    // Moon phase at ms: { phase (0..1), age (days), illum (0..100), index (0..7), name }.
+    function moon(ms) {
+      const days = (ms - EPOCH) / 86400000;
+      const phase = (((days / SYNODIC) % 1) + 1) % 1;
+      const illum = Math.round(((1 - Math.cos(2 * Math.PI * phase)) / 2) * 100);
+      const index = Math.floor(((phase + 1 / 16) % 1) * 8);
+      return { phase, age: phase * SYNODIC, illum, index, name: PHASES[index] };
+    }
+
+    // SVG path for the lit half/crescent/gibbous of a circle centred at (cx, cy).
+    function moonPath(phase, cx, cy, r) {
+      const p = ((phase % 1) + 1) % 1;
+      if (p < 0.015 || p > 0.985) return "";
+      if (Math.abs(p - 0.5) < 0.015) {
+        return "M" + cx + " " + (cy - r) + " A" + r + " " + r + " 0 1 1 " + cx + " " + (cy + r)
+          + " A" + r + " " + r + " 0 1 1 " + cx + " " + (cy - r) + " Z";
+      }
+      const rx = +(Math.abs(Math.cos(2 * Math.PI * p)) * r).toFixed(2);
+      const waxing = p < 0.5;
+      const outer = waxing ? 1 : 0;
+      const inner = waxing ? (p < 0.25 ? 0 : 1) : (p < 0.75 ? 0 : 1);
+      return "M" + cx + " " + (cy - r)
+        + " A" + r + " " + r + " 0 0 " + outer + " " + cx + " " + (cy + r)
+        + " A" + rx + " " + r + " 0 0 " + inner + " " + cx + " " + (cy - r) + " Z";
+    }
+
+    function dayLength(mins) {
+      if (typeof mins !== "number" || !isFinite(mins) || mins < 0) return "–";
+      const m = Math.round(mins);
+      const h = Math.floor(m / 60), rem = m % 60;
+      if (!h) return rem + "m";
+      return rem ? h + "h " + rem + "m" : h + "h";
+    }
+
+    const api = { SYNODIC, EPOCH, PHASES, moon, moonPath, dayLength };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
+
+  if (typeof Terrarium !== "undefined") {
+    (function () {
+      const NS = "http://www.w3.org/2000/svg";
+      function elNode(tag, cls, parent) {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (parent) parent.appendChild(n);
+        return n;
+      }
+      function svgNode(tag, attrs, parent) {
+        const n = document.createElementNS(NS, tag);
+        for (const k in attrs) n.setAttribute(k, attrs[k]);
+        if (parent) parent.appendChild(n);
+        return n;
+      }
+
+      Terrarium.widget({
+        id: "sunmoon",
+        name: "Sun and moon",
+        sizes: ["s"],
+        on: false,
+        needs: "weather.sun",
+        render(el, sun) {
+          let ref = el._sm;
+          if (!ref || !el.contains(ref.moon)) {
+            el.textContent = "";
+            el.classList.add("w-sunmoon");
+            elNode("div", "lab", el).textContent = "Sun & moon";
+
+            const moonRow = elNode("div", "sm-moon", el);
+            const svg = svgNode("svg", { viewBox: "0 0 28 28", width: 28, height: 28, "aria-hidden": "true" }, moonRow);
+            svgNode("circle", { cx: 14, cy: 14, r: 11, class: "sm-disc" }, svg);
+            const lit = svgNode("path", { class: "sm-lit" }, svg);
+            const meta = elNode("div", "sm-meta", moonRow);
+            const phase = elNode("div", "sm-phase", meta);
+            const illum = elNode("div", "sm-illum", meta);
+
+            const times = elNode("div", "sm-times", el);
+            const r1 = elNode("div", "sm-row", times);
+            elNode("span", "sm-k", r1).textContent = "Sunrise";
+            const rise = elNode("b", "sm-v", r1);
+            const r2 = elNode("div", "sm-row", times);
+            elNode("span", "sm-k", r2).textContent = "Sunset";
+            const set = elNode("b", "sm-v", r2);
+
+            const foot = elNode("div", "sm-foot", el);
+            ref = el._sm = { moon: moonRow, lit, phase, illum, rise, set, foot };
+          }
+          const m = SunMoonMath.moon(Date.now());
+          ref.lit.setAttribute("d", SunMoonMath.moonPath(m.phase, 14, 14, 11));
+          ref.phase.textContent = m.name;
+          ref.illum.textContent = m.illum + "% lit";
+          ref.rise.textContent = (sun && sun.sunrise) || "–";
+          ref.set.textContent = (sun && sun.sunset) || "–";
+          ref.foot.textContent = "Day " + SunMoonMath.dayLength(sun && sun.length);
+        },
+      });
+    })();
   }
   // ---------- widget: Usage ----------
   // Two open arcs (week outside, session inside) with pace marks, the legend and,
@@ -4530,6 +5123,153 @@
       },
     });
   })();
+  // ---------- widget: World clock (s) ----------
+  // Time in a second place, using Intl and an IANA zone from localStorage
+  // `terrarium-world` (default "America/New_York").
+  const WorldClockMath = (function () {
+    const DEFAULT_ZONE = "America/New_York";
+    const KEY = "terrarium-world";
+
+    function validZone(z) {
+      if (typeof z !== "string" || !z.trim()) return false;
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone: z.trim() });
+        return true;
+      } catch (e) { return false; }
+    }
+
+    // Parse a plain IANA string, JSON string, or { zone, label } object.
+    function parseConfig(raw) {
+      let zone = "";
+      let label = "";
+      if (typeof raw === "string") {
+        const s = raw.trim();
+        if (s.startsWith("{") || s.startsWith("\"")) {
+          try {
+            const v = JSON.parse(s);
+            if (typeof v === "string") zone = v;
+            else if (v && typeof v === "object") {
+              if (typeof v.zone === "string") zone = v.zone;
+              if (typeof v.label === "string") label = v.label.trim();
+            }
+          } catch (e) {}
+        } else {
+          zone = s;
+        }
+      }
+      if (!validZone(zone)) { zone = DEFAULT_ZONE; label = ""; }
+      else zone = zone.trim();
+      return { zone, city: label || cityFor(zone) };
+    }
+
+    function cityFor(zone) {
+      const part = String(zone || DEFAULT_ZONE).split("/").pop() || zone;
+      return part.replace(/_/g, " ");
+    }
+
+    function readConfig(storage) {
+      try {
+        const s = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+        return parseConfig(s ? s.getItem(KEY) : null);
+      } catch (e) { return parseConfig(null); }
+    }
+
+    function partsOf(zone, ms) {
+      const fmt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23",
+      });
+      const out = {};
+      fmt.formatToParts(new Date(ms)).forEach((p) => { if (p.type !== "literal") out[p.type] = p.value; });
+      const hr = out.hour === "24" ? "00" : out.hour;
+      return {
+        year: Number(out.year), month: Number(out.month), day: Number(out.day),
+        hour: Number(hr), minute: Number(out.minute),
+        hhmm: hr + ":" + out.minute,
+        weekday: out.weekday,
+      };
+    }
+
+    const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    function formatOffset(diffMins) {
+      if (!diffMins) return "local";
+      const sign = diffMins > 0 ? "+" : "-";
+      const abs = Math.abs(diffMins);
+      const h = Math.floor(abs / 60), m = abs % 60;
+      return m ? sign + h + "h " + m + "m" : sign + h + "h";
+    }
+
+    function format(zone, ms, label) {
+      const cfg = validZone(zone) ? { zone, city: label || cityFor(zone) } : parseConfig(null);
+      const t = partsOf(cfg.zone, ms);
+      const loc = new Date(ms);
+      const targetWall = Date.UTC(t.year, t.month - 1, t.day, t.hour, t.minute);
+      const localWall = Date.UTC(loc.getFullYear(), loc.getMonth(), loc.getDate(), loc.getHours(), loc.getMinutes());
+      const diffMins = Math.round((targetWall - localWall) / 60000);
+      const dayDelta = Math.round((Date.UTC(t.year, t.month - 1, t.day) - Date.UTC(loc.getFullYear(), loc.getMonth(), loc.getDate())) / 86400000);
+      const dayRel = dayDelta === 0 ? "Today" : dayDelta === 1 ? "Tomorrow" : dayDelta === -1 ? "Yesterday" : t.weekday;
+      return {
+        zone: cfg.zone,
+        city: cfg.city,
+        time: t.hhmm,
+        dateLine: t.weekday + ", " + t.day + " " + MONTHS_SHORT[t.month - 1],
+        dayRel,
+        offset: formatOffset(diffMins),
+      };
+    }
+
+    const api = { DEFAULT_ZONE, KEY, validZone, parseConfig, cityFor, readConfig, format };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
+
+  if (typeof Terrarium !== "undefined") {
+    (function () {
+      let ref = null;
+      function tick() {
+        if (!ref || !ref.el.isConnected) return;
+        const cfg = WorldClockMath.readConfig();
+        const w = WorldClockMath.format(cfg.zone, Date.now(), cfg.city);
+        ref.city.textContent = w.city;
+        ref.time.textContent = w.time;
+        ref.date.textContent = w.dateLine;
+        ref.diff.textContent = w.dayRel + " · " + w.offset;
+      }
+      (function loop() {
+        const ms = Date.now();
+        setTimeout(() => { tick(); loop(); }, 60000 - (ms % 60000) + 50);
+      })();
+
+      Terrarium.widget({
+        id: "worldclock",
+        name: "World clock",
+        sizes: ["s"],
+        on: false,
+        render(el) {
+          if (!el._wc || !el.contains(el._wc.time)) {
+            el.textContent = "";
+            el.classList.add("w-world");
+            const lab = document.createElement("div");
+            lab.className = "lab";
+            lab.textContent = "World";
+            const city = document.createElement("div");
+            city.className = "wc-city";
+            const time = document.createElement("div");
+            time.className = "wc-time";
+            const date = document.createElement("div");
+            date.className = "wc-date";
+            const diff = document.createElement("div");
+            diff.className = "wc-diff";
+            el.append(lab, city, time, date, diff);
+            el._wc = { el, city, time, date, diff };
+          }
+          ref = el._wc;
+          tick();
+        },
+      });
+    })();
+  }
 </script>
 </body>
 </html>
