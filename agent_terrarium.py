@@ -13,6 +13,9 @@ Commands:
   run               what launchd runs: pushes to the Worker if one is set,
                     otherwise serves the page on the local network
   serve             serves the page on the local network
+  preview [port]    tries this copy's page on the local network (port 8766)
+                    beside the installed one: reads the same data, pushes
+                    nothing to the Worker and installs nothing
   usage             reads the usage the Claude app has cached, once now
   set-worker <url>  sends updates to the Cloudflare push Worker at <url>
   set-access <team-domain> <aud>
@@ -668,7 +671,11 @@ def view():
     else:
         mac = None
 
-    return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac,
+    battery = state.get("battery")
+    if battery and now - battery.get("t", 0) > 10 * 60:
+        battery = None  # an old reading is worse than none
+
+    return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac, "battery": battery,
             "chats": chats, "agents": {"recent": recent_chats(state, now, lost), "counts": counts},
             "week": week, "streak": streak(days),
             "history": state.get("history", []), "weather": weather,
@@ -765,12 +772,24 @@ class Handler(BaseHTTPRequestHandler):
         pass  # no access log
 
 
-def cmd_serve():
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+def cmd_serve(port=PORT):
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.daemon_threads = True
     server.key = read_key()
-    log("server started on port %d" % PORT)
+    log("server started on port %d" % port)
     server.serve_forever()
+
+
+def cmd_preview(port=8766):
+    """This copy's page beside the installed one, for trying a branch before it
+    is installed. Chats and usage come from the installed copy's hooks, through
+    the same state file; this copy only adds its own sources' readings."""
+    import threading
+    for name in SOURCES:
+        threading.Thread(target=source_loop, args=(name,), daemon=True).start()
+    print("Preview on Wi-Fi:  http://%s:%d/?key=%s" % (local_ip(), port, read_key()))
+    print("Ctrl-C stops it.")
+    cmd_serve(port)
 
 
 # ---------- pushing to the Cloudflare Worker ----------
@@ -1312,6 +1331,8 @@ def main():
         cmd_set_weather_by_name(" ".join(args[1:]))
     elif args[0] == "serve":
         cmd_serve()
+    elif args[0] == "preview":
+        cmd_preview(int(args[1]) if len(args) > 1 and args[1].isdigit() else 8766)
     elif args[0] == "install":
         cmd_install()
     elif args[0] == "uninstall":
