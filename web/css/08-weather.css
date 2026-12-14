@@ -1,0 +1,20 @@
+  /* ---------- widget: Weather ---------- */
+  .tile .wx { display: flex; flex: 1; min-height: 0; gap: 14px; }
+  .tile .wx-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .tile .wx-row { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+  .tile .wx-temp { font-size: 44px; font-weight: 700; letter-spacing: -.03em; line-height: 48px; }
+  .tile .wx-icon { color: #c9c4bb; display: flex; }
+  .tile .wx-cond { font-size: 14px; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .wx-hl { font-size: 12px; color: var(--w-muted); margin-top: 2px; white-space: nowrap; }
+  .tile .wx-note { font-size: 12px; color: var(--w-muted); margin-top: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .wx-note.rain { color: var(--w-lblue); }
+  .tile .wx-note.old { color: var(--w-amber); }
+  .tile.m .wx-main { flex: none; width: 42%; }
+  .tile .wx-hours { flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: center; gap: 4px;
+    padding-left: 14px; border-left: 1px solid var(--w-edge); }
+  .tile .wx-hr { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .tile .wx-hr-t { font-size: 12px; color: var(--w-muted); }
+  .tile .wx-hr-i { color: #c9c4bb; display: flex; }
+  .tile .wx-hr-d { font-size: 15px; font-weight: 600; }
+  #widgets.narrow .tile .wx-temp { font-size: 40px; line-height: 44px; }
+  #widgets.narrow .tile.m .wx-hr:nth-child(n+5) { display: none !important; }
