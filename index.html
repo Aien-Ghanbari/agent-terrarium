@@ -512,6 +512,19 @@
   .w-mac[data-size="s"] .dial { flex-basis: 40%; max-width: 44%; font-size: 11px; }
   .w-mac .dial { text-transform: capitalize; }
   .w-mac .dial .word { text-transform: lowercase; }
+  /* ---------- the Pull requests tile ---------- */
+  .w-prs { gap: 9px; }
+  .pr-list { display: flex; flex-direction: column; gap: 9px; min-height: 0; }
+  .pr-row { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+  .pr-row i { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+  .pr-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-st { flex: none; font-size: 12px; }
+  .pr-row i.pr-green { background: var(--w-green); } .pr-st.pr-green { color: var(--w-green); }
+  .pr-row i.pr-amber { background: var(--w-amber); } .pr-st.pr-amber { color: var(--w-amber); }
+  .pr-row i.pr-red { background: var(--w-red); } .pr-st.pr-red { color: var(--w-red); }
+  .pr-row i.pr-grey { background: var(--w-grey); } .pr-st.pr-grey { color: var(--w-grey); }
+  .pr-foot { margin-top: auto; font-size: 12px; color: var(--w-grey); }
+  .w-prs.old .pr-foot { color: var(--w-amber); }
   /* ---------- widget: Usage ---------- */
   .tile[data-id="usage"] { gap: 10px; }
   .u-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -3349,13 +3362,82 @@
       },
     });
   }
-  // placeholder: the real Pull requests widget replaces this file
-  Terrarium.widget({
-    id: "prs",
-    name: "Pull requests",
-    sizes: ["m", "l"],
-    render: Terrarium.placeholder("Pull requests"),
-  });
+  // ---------- the Pull requests widget: your open pull requests on GitHub (m, l) ----------
+  // The pure part touches no page, so Node can test it: tests/prs.test.js loads
+  // this file. data.prs is { items: [{ repo, number, title, checks, failed, updated }], t }
+  // from sources/prs.py. Names and titles come from GitHub: textContent only, never links.
+  const PrsMath = (function () {
+    const pad = n => String(n).padStart(2, "0");
+    // the word on the right and its tone for one pull request
+    function status(p) {
+      if (p.checks === "failed") return { text: (p.failed > 1 ? p.failed : 1) + " failed", tone: "red" };
+      if (p.checks === "running") return { text: "running", tone: "amber" };
+      if (p.checks === "pass") return { text: "checks pass", tone: "green" };
+      return { text: "no checks", tone: "grey" };
+    }
+    // most recently updated first, as many as fit
+    function rows(items, size) {
+      const list = (Array.isArray(items) ? items : []).slice();
+      list.sort((a, b) => String(b.updated || "").localeCompare(String(a.updated || "")));
+      return list.slice(0, size === "l" ? 8 : 3);
+    }
+    function foot(t, old, n) {
+      if (old && t) {
+        const d = new Date(t * 1000);
+        return "as of " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+      }
+      return n ? "Your open pull requests on GitHub" : "No open pull requests";
+    }
+    const api = { status, rows, foot };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
+
+  if (typeof Terrarium !== "undefined") {
+    Terrarium.widget({
+      id: "prs",
+      name: "Pull requests",
+      sizes: ["m", "l"],
+      needs: "prs",
+      render(el, d, size) {
+        let ref = el._pr;
+        if (!ref || ref.size !== size || !el.contains(ref.root)) {
+          el.textContent = "";
+          el.classList.add("w-prs");
+          const lab = document.createElement("div");
+          lab.className = "lab"; lab.textContent = "Pull requests";
+          const list = document.createElement("div");
+          list.className = "pr-list";
+          const foot = document.createElement("div");
+          foot.className = "pr-foot";
+          el.append(lab, list, foot);
+          ref = el._pr = { root: list, size, list, foot };
+        }
+        const old = typeof lostMac === "function" && lostMac();
+        const rows = PrsMath.rows(d.items, size);
+        ref.list.textContent = "";
+        rows.forEach(p => {
+          const st = PrsMath.status(p);
+          const row = document.createElement("div");
+          row.className = "pr-row";
+          const dot = document.createElement("i");
+          dot.className = "pr-" + st.tone;
+          const name = document.createElement("span");
+          name.className = "pr-name";
+          const b = document.createElement("b");
+          b.textContent = p.repo + " #" + p.number;
+          name.append(b, " " + p.title);
+          const s = document.createElement("span");
+          s.className = "pr-st pr-" + st.tone;
+          s.textContent = st.text;
+          row.append(dot, name, s);
+          ref.list.appendChild(row);
+        });
+        el.classList.toggle("old", !!old);
+        ref.foot.textContent = PrsMath.foot(d.t, old, rows.length);
+      },
+    });
+  }
   // ---------- widget: Usage ----------
   // Two open arcs (week outside, session inside) with pace marks, the legend and,
   // only when the session limit would come before its reset, the forecast. The

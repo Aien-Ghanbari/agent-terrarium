@@ -1,0 +1,13 @@
+  /* ---------- the Pull requests tile ---------- */
+  .w-prs { gap: 9px; }
+  .pr-list { display: flex; flex-direction: column; gap: 9px; min-height: 0; }
+  .pr-row { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+  .pr-row i { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+  .pr-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pr-st { flex: none; font-size: 12px; }
+  .pr-row i.pr-green { background: var(--w-green); } .pr-st.pr-green { color: var(--w-green); }
+  .pr-row i.pr-amber { background: var(--w-amber); } .pr-st.pr-amber { color: var(--w-amber); }
+  .pr-row i.pr-red { background: var(--w-red); } .pr-st.pr-red { color: var(--w-red); }
+  .pr-row i.pr-grey { background: var(--w-grey); } .pr-st.pr-grey { color: var(--w-grey); }
+  .pr-foot { margin-top: auto; font-size: 12px; color: var(--w-grey); }
+  .w-prs.old .pr-foot { color: var(--w-amber); }

@@ -56,6 +56,12 @@ def demo(now=None):
                     "hours": [{"h": "%02d:00" % ((time.localtime(now).tm_hour + i) % 24),
                                "temp": 8 - i // 2, "code": 61 if i >= 3 else 3} for i in range(1, 7)]},
         "battery": {"pct": 84, "state": "charging", "mins": 42, "t": now},
+        "prs": {"t": now, "items": [
+            {"repo": "my-site", "number": 14, "title": "Dark mode", "checks": "pass", "failed": 0, "updated": "2026-12-11T15:00:00Z"},
+            {"repo": "api", "number": 52, "title": "Payment refactor", "checks": "running", "failed": 0, "updated": "2026-12-11T12:00:00Z"},
+            {"repo": "docs", "number": 9, "title": "Release notes", "checks": "failed", "failed": 1, "updated": "2026-12-10T09:00:00Z"},
+            {"repo": "my-site", "number": 11, "title": "Fix the footer", "checks": "none", "failed": 0, "updated": "2026-12-09T09:00:00Z"}]},
+        "config": {"github": {"on": True, "reason": None}},
         "active": {"start": now - 3 * 3600, "last": now - 30},
         "birthday": None, "workdays": None, "character": None,
     }
