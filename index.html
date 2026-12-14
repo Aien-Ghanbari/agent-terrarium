@@ -76,7 +76,7 @@
     font-size: 12px; font-weight: 600; line-height: 16px;
     background: color-mix(in srgb, var(--c) 16%, transparent);
     color: color-mix(in srgb, var(--c) 62%, #fff);
-    white-space: nowrap; transition: opacity .8s;
+    white-space: nowrap; transition: opacity .8s, translate .3s ease-out;
   }
   .zzz { opacity: 0; fill: var(--dim); font-size: 2.2px; font-weight: 700; }
   .zzz text { animation: float 4s linear infinite; }
@@ -301,7 +301,8 @@
     color: var(--w-text);
   }
   /* the grid sits above the pets' strip, which takes the bottom 25% */
-  #widgets { position: absolute; z-index: 5; overflow: hidden; }
+  /* a container, so the cells can be squares sized from its width and height */
+  #widgets { position: absolute; z-index: 5; overflow: hidden; container-type: size; }
   #widgets.wide {
     --cols: 6; --rows: 3; --gap: 14px; --round: 24px; --pad: 14px 18px;
     left: 24px; right: 24px; top: 24px; bottom: calc(25% + 26px);
@@ -314,8 +315,14 @@
   @media (prefers-reduced-motion: reduce) { .wtrack { transition: none; } }
   .wpage {
     flex: none; width: 100%; height: 100%; display: grid; gap: var(--gap);
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+    /* every cell is a square, as on iOS: small is one cell, medium two side by
+       side, large two by two. The largest square that fits both ways; the grid
+       sits in the middle of whatever room is left. */
+    --cell: min(calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols)),
+                calc((100cqh - (var(--rows) - 1) * var(--gap)) / var(--rows)));
+    grid-template-columns: repeat(var(--cols), var(--cell));
+    grid-template-rows: repeat(var(--rows), var(--cell));
+    justify-content: center; align-content: center;
   }
   .tile {
     position: relative; overflow: hidden; min-width: 0; min-height: 0;
@@ -368,8 +375,9 @@
   .ag-count { font-size: 12px; color: var(--w-muted); }
   .ag-body { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1; overflow: hidden; }
   .ag-row {
-    display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 10px;
-    border-radius: 16px; flex: none; cursor: pointer; transition: background .3s, box-shadow .3s;
+    /* 56px, shrinking (not cut) when a square tile is short of room */
+    display: flex; align-items: center; gap: 12px; flex: 0 1 56px; min-height: 46px; padding: 0 10px;
+    border-radius: 16px; cursor: pointer; transition: background .3s, box-shadow .3s;
   }
   .ag-av {
     width: 38px; height: 38px; border-radius: 50%; background: rgba(255, 255, 255, .07);
@@ -1491,7 +1499,31 @@
       if (r.y1 > H + t) out.push("bottom " + Math.round(r.y1 - H));
       return out;
     }
-    const api = { fit, standY, outside };
+    // Name tags in a row without covering each other. items: { c: the centre
+    // the tag wants (under its pet), w: its width }. The answer is how far to
+    // move each tag sideways, in the items' order: none when there is room,
+    // and never past lo or hi.
+    function spreadTags(items, lo, hi, gap) {
+      const order = items.map((_, i) => i).sort((a, b) => items[a].c - items[b].c);
+      const left = [];
+      order.forEach((i, k) => {
+        let x = Math.max(lo, items[i].c - items[i].w / 2);
+        if (k) { const j = order[k - 1]; x = Math.max(x, left[j] + items[j].w + gap); }
+        left[i] = x;
+      });
+      for (let k = order.length - 1; k >= 0; k--) {
+        const i = order[k];
+        let most = hi - items[i].w;
+        if (k < order.length - 1) { const j = order[k + 1]; most = Math.min(most, left[j] - gap - items[i].w); }
+        left[i] = Math.min(left[i], most);
+      }
+      return items.map((it, i) => left[i] - (it.c - it.w / 2));
+    }
+    // The widest a tag may be so n of them fit side by side in room.
+    function tagWidth(n, room, gap, max) {
+      return n > 1 ? Math.max(24, Math.min(max, (room - gap * (n - 1)) / n)) : max;
+    }
+    const api = { fit, standY, outside, spreadTags, tagWidth };
     if (typeof module !== "undefined") module.exports = api;
     return api;
   })();
@@ -2605,6 +2637,26 @@
     });
     return out;
   }
+
+  // ---------- name tags never cover each other ----------
+  // The pets may brush past each other, but their tags slide aside (and get
+  // narrower when there is no room for all of them at full width).
+  const TAG_GAP = 6;
+  function layoutTags() {
+    const g = stripGeo(), box = strip.getBoundingClientRect(), x0 = box.left + strip.clientLeft;
+    const shown = babies.filter((b) => !b.gone && !b.el.classList.contains("away") && !b.el.classList.contains("close"));
+    const max = parseFloat(getComputedStyle(strip).getPropertyValue("--tag-max")) || 120;
+    const width = StripMath.tagWidth(shown.length, g.W - 2 * g.m, TAG_GAP, max) + "px";
+    const items = shown.map((b) => {
+      const cap = b.el.querySelector(".caption");
+      if (cap.style.maxWidth !== width) cap.style.maxWidth = width;
+      const r = b.pet.getBoundingClientRect();
+      return { cap, c: r.left + r.width / 2 - x0, w: cap.offsetWidth };
+    });
+    const shift = StripMath.spreadTags(items, g.m, g.W - g.m, TAG_GAP);
+    items.forEach((it, i) => { it.cap.style.translate = Math.round(shift[i]) + "px 0"; });
+  }
+  setInterval(layoutTags, 150);
   // ---------- the break knock ----------
   let knocking = null;
   let breakAcked = false;
@@ -3291,15 +3343,19 @@
       const pageIndex = Math.max(0, pages.indexOf(pageEl));
       const style = getComputedStyle(pageEl);
       const gapX = parseFloat(style.columnGap) || 0, gapY = parseFloat(style.rowGap) || 0;
-      const width = (pageEl.clientWidth - gapX * (grid.cols - 1)) / grid.cols;
-      const height = (pageEl.clientHeight - gapY * (grid.rows - 1)) / grid.rows;
+      // the cells are squares centred in the page: measure the tracks themselves
+      const width = parseFloat(style.gridTemplateColumns) || (pageEl.clientWidth - gapX * (grid.cols - 1)) / grid.cols;
+      const height = parseFloat(style.gridTemplateRows) || (pageEl.clientHeight - gapY * (grid.rows - 1)) / grid.rows;
+      const left = (pageEl.clientWidth - width * grid.cols - gapX * (grid.cols - 1)) / 2;
+      const top = (pageEl.clientHeight - height * grid.rows - gapY * (grid.rows - 1)) / 2;
       const rect = pageEl.getBoundingClientRect();
-      const x = event.clientX - rect.left - offset.x;
-      const y = event.clientY - rect.top - offset.y;
+      const x = event.clientX - rect.left - left - offset.x;
+      const y = event.clientY - rect.top - top - offset.y;
       return {
         page: pageIndex,
-        col: Math.round((x - (width + gapX) / 2) / (width + gapX)),
-        row: Math.round((y - (height + gapY) / 2) / (height + gapY)),
+        // the cell nearest the tile's top-left corner
+        col: Math.round(x / (width + gapX)),
+        row: Math.round(y / (height + gapY)),
       };
     }
 

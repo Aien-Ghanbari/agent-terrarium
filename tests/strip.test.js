@@ -28,3 +28,25 @@ test("outside names each side a box sticks out of", () => {
   assert.deepStrictEqual(s.outside(box(0, -2, 130, 104), 100, 100), ["right 30", "top 2", "bottom 4"]);
   assert.deepStrictEqual(s.outside(box(-1, 0, 100, 100), 100, 100, 2), []);
 });
+
+test("name tags with room stay under their pets", () => {
+  const S = require("../web/js/00-strip.js");
+  assert.deepStrictEqual(S.spreadTags([{ c: 50, w: 40 }, { c: 200, w: 40 }], 0, 300, 6), [0, 0]);
+});
+
+test("name tags that would cover each other slide apart, inside the strip", () => {
+  const S = require("../web/js/00-strip.js");
+  const items = [{ c: 100, w: 60 }, { c: 110, w: 60 }, { c: 280, w: 60 }];
+  const shift = S.spreadTags(items, 8, 300, 6);
+  const lefts = items.map((it, i) => it.c - it.w / 2 + shift[i]).sort((a, b) => a - b);
+  for (let i = 1; i < lefts.length; i++) assert.ok(lefts[i] - lefts[i - 1] >= 60 + 6 - 1e-9, "overlap at " + i);
+  assert.ok(lefts[0] >= 8 && lefts[2] + 60 <= 300);
+});
+
+test("name tags narrow so every one fits side by side", () => {
+  const S = require("../web/js/00-strip.js");
+  assert.strictEqual(S.tagWidth(1, 350, 6, 84), 84);
+  assert.strictEqual(S.tagWidth(2, 350, 6, 84), 84);
+  const w = S.tagWidth(5, 350, 6, 84);
+  assert.ok(w * 5 + 6 * 4 <= 350 && w < 84);
+});
