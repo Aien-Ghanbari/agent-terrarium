@@ -68,6 +68,7 @@
     if (page === "chats") drawChats();
     if (page === "history") drawHistory();
     if (page === "clock") drawClock();
+    Terrarium.update(data, page === "home");
   }
 
   // What a baby looks like right now, from its chat.
