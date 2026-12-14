@@ -19,6 +19,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from agent_terrarium import page_csp  # noqa: E402  the same policy as the Mac
 PORT = 8799   # the real server uses 8765
 
 
@@ -106,7 +108,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Location", "/?key=demo")
             self.end_headers()
         elif url.path == "/":
-            self.send_bytes(page_bytes(), "text/html; charset=utf-8")
+            self.send_bytes(page_bytes(), "text/html; charset=utf-8",
+                            (("Content-Security-Policy", page_csp(page_bytes().decode("utf-8"))),))
         elif url.path == "/state":
             self.send_bytes(json.dumps(demo()).encode(), "application/json")
         elif url.path == "/manifest.webmanifest":
@@ -120,10 +123,12 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
-    def send_bytes(self, body, kind):
+    def send_bytes(self, body, kind, extra=()):
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-store")
+        for name, value in extra:
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
