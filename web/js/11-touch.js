@@ -9,7 +9,8 @@
     lastTouch = Date.now();
     if (e.target.closest("button")) return;
     const b = page === "home" ? babyAt(e.target) : null;
-    touch = { x: e.clientX, y: e.clientY, t: Date.now(), baby: b, moved: false, drag: false, pet: false, timer: null };
+    touch = { x: e.clientX, y: e.clientY, t: Date.now(), baby: b, moved: false, drag: false, pet: false, timer: null,
+              widgets: page === "home" && !!e.target.closest("#widgets.narrow") };
     if (b && !b.el.classList.contains("knocking")) {
       touch.timer = setTimeout(() => startPet(b), 550);
     }
@@ -63,8 +64,8 @@
     if (!t.moved) { tapAt(t.baby); return; }
     if (Date.now() - t.t > 900) return;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      // left and right move between pages
-      if (page === "clock") return;
+      // left and right move between pages (over the phone's widgets they turn widget pages)
+      if (page === "clock" || t.widgets) return;
       const i = PAGES.indexOf(page);
       const j = Math.max(0, Math.min(PAGES.length - 1, i + (dx < 0 ? 1 : -1)));
       showPage(PAGES[j]);

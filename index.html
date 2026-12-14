@@ -329,7 +329,7 @@
   #dots i { width: 8px; height: 8px; border-radius: 50%; background: #3a3833; }
   #dots i.on { background: var(--text); }
   /* ---------- widgets: the grid, the tiles, the strip ---------- */
-  #widgets, #strip {
+  #widgets, #strip, #widget-dots {
     --w-text: #f1ece3; --w-muted: #a39d93; --w-grey: #8a857c;
     --w-green: #6cc070; --w-amber: #f0b44c; --w-red: #e8736c;
     --w-blue: #6fb6e8; --w-lblue: #9fd8ff; --w-purple: #a58ae6;
@@ -347,6 +347,7 @@
     left: 16px; right: 16px; top: max(60px, calc(env(safe-area-inset-top) + 16px)); bottom: calc(25% + 36px);
   }
   .wtrack { display: flex; height: 100%; transition: transform .35s ease; }
+  @media (prefers-reduced-motion: reduce) { .wtrack { transition: none; } }
   .wpage {
     flex: none; width: 100%; height: 100%; display: grid; gap: var(--gap);
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
@@ -361,6 +362,16 @@
   .tile .lab { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--w-muted); }
   #widgets.narrow .tile .lab { font-size: 11px; }
   .tile .ph { margin-top: 6px; font-size: 14px; color: var(--w-muted); white-space: pre; }
+  #widget-dots {
+    position: absolute; z-index: 6; left: 50%; bottom: calc(25% + 9px); transform: translateX(-50%);
+    display: flex; align-items: center; justify-content: center; gap: 10px; height: 20px;
+  }
+  #widget-dots[hidden] { display: none; }
+  .widget-dot {
+    width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--w-muted); opacity: .48; cursor: pointer;
+  }
+  .widget-dot[aria-current="page"] { background: var(--w-text); opacity: 1; }
 
   /* the pets' strip: a panel along the bottom 25% with a ground line; the pets
      live in it and nowhere else. It takes touches (petting), the grid above it
@@ -779,6 +790,10 @@
     let onHome = true;        // the widgets show on the home view only
     let queued = false;
     let pageIndex = 0;        // the page showing on a narrow screen
+    let wantedPageIndex = 0;  // restored page, even before all widget data arrives
+    let pageKind = null;
+    let pointerStart = null;
+    let wheelAt = 0;          // the last wheel event that could turn a page
 
     // widget({ id, name, sizes, on, needs, render(el, data, size) })
     function widget(def) {
@@ -839,6 +854,11 @@
       const g = grid.GRIDS[kind];
       const out = grid.place(items, g);
 
+      if (pageKind !== kind) {
+        pageKind = kind;
+        wantedPageIndex = grid.page(kind, undefined, g.pages);
+      }
+
       root.className = kind;
       let track = root.firstChild;
       if (!track) { track = document.createElement("div"); track.className = "wtrack"; root.appendChild(track); }
@@ -848,8 +868,9 @@
         track.appendChild(p);
       }
       while (track.children.length > out.pages) track.lastChild.remove();
-      pageIndex = Math.max(0, Math.min(pageIndex, out.pages - 1));
+      pageIndex = Math.max(0, Math.min(wantedPageIndex, out.pages - 1));
       track.style.transform = pageIndex ? "translateX(-" + pageIndex * 100 + "%)" : "";
+      drawPageDots(root, kind, out.pages);
 
       const keep = {};
       out.placed.forEach((p) => {
@@ -881,8 +902,79 @@
       });
     }
 
-    // Another page on a narrow screen (swiping comes in a later task).
-    function go(i) { pageIndex = i; draw(); }
+    function drawPageDots(root, kind, count) {
+      let dots = document.getElementById("widget-dots");
+      if (!dots) {
+        dots = document.createElement("nav");
+        dots.id = "widget-dots";
+        dots.setAttribute("aria-label", "Widget pages");
+        root.parentNode.appendChild(dots);
+      }
+      dots.hidden = kind !== "narrow" || count < 2;
+      while (dots.children.length < count) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "widget-dot";
+        button.setAttribute("aria-label", "Page");
+        button.addEventListener("click", () => go(Number(button.dataset.page)));
+        dots.appendChild(button);
+      }
+      while (dots.children.length > count) dots.lastChild.remove();
+      Array.from(dots.children).forEach((button, i) => {
+        button.dataset.page = i;
+        button.setAttribute("aria-label", "Page " + (i + 1) + " of " + count);
+        button.setAttribute("aria-current", i === pageIndex ? "page" : "false");
+      });
+    }
+
+    // Future V14 tile drag handling can persist a drop here.
+    function tileDragHook(id, page) { /* V14: update the tile's saved page */ }
+
+    function go(i) {
+      const root = document.getElementById("widgets");
+      if (!root || root.classList.contains("wide")) return;
+      const count = root.querySelectorAll(".wpage").length;
+      pageIndex = Math.max(0, Math.min(Math.round(i), count - 1));
+      wantedPageIndex = pageIndex;
+      if (api.grid) api.grid.savePage("narrow", pageIndex);
+      draw();
+    }
+
+    function setupPageNavigation() {
+      const root = document.getElementById("widgets");
+      if (!root) return;
+      root.addEventListener("pointerdown", (event) => {
+        if (event.button !== undefined && event.button !== 0) return;
+        pointerStart = { x: event.clientX, y: event.clientY, id: event.pointerId,
+                         tile: event.target.closest(".tile") };
+      });
+      root.addEventListener("pointerup", (event) => {
+        if (!pointerStart || (pointerStart.id !== undefined && pointerStart.id !== event.pointerId)) return;
+        const start = pointerStart;
+        pointerStart = null;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        const count = root.querySelectorAll(".wpage").length;
+        const next = api.grid.gesturePage(pageIndex, dx, dy, count, 40);
+        if (next === pageIndex) return;
+        if (start.tile) tileDragHook(start.tile.dataset.id, next);
+        go(next);
+      });
+      root.addEventListener("pointercancel", () => { pointerStart = null; });
+      root.addEventListener("wheel", (event) => {
+        if (root.classList.contains("wide")) return;
+        const count = root.querySelectorAll(".wpage").length;
+        const next = api.grid.gesturePage(pageIndex, event.deltaX, event.deltaY, count, 25);
+        if (next === pageIndex) return;
+        event.preventDefault();
+        // one trackpad swipe sends many wheel events: turn one page per swipe
+        const now = Date.now();
+        if (now - wheelAt < 600) { wheelAt = now; return; }
+        wheelAt = now;
+        go(next);
+      }, { passive: false });
+    }
+    setupPageNavigation();
 
     // A render function that draws a tile with the widget's name and size, for
     // widgets whose real tile is not written yet.
@@ -917,6 +1009,7 @@
     };
     const WIDE_FROM = 900;                               // px of width
     const KEY = "terrarium-layout";
+    const PAGE_KEY = "terrarium-page";
 
     // [id, size, page, column, row], all counted from 0. This is the design.
     const DEFAULTS = {
@@ -1046,7 +1139,31 @@
       try { s.setItem(KEY, JSON.stringify(all)); } catch (e) {}
     }
 
-    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset };
+    function page(kind, storage, count) {
+      let n = 0;
+      try {
+        const all = JSON.parse((storage || store()).getItem(PAGE_KEY)) || {};
+        n = Number.isInteger(all[kind]) ? all[kind] : 0;
+      } catch (e) {}
+      const total = Number.isInteger(count) && count > 0 ? count : 1;
+      return Math.max(0, Math.min(n, total - 1));
+    }
+    function savePage(kind, index, storage) {
+      const s = storage || store();
+      if (!s || !Number.isInteger(index) || index < 0) return;
+      let all = {};
+      try { all = JSON.parse(s.getItem(PAGE_KEY)) || {}; } catch (e) {}
+      all[kind] = index;
+      try { s.setItem(PAGE_KEY, JSON.stringify(all)); } catch (e) {}
+    }
+
+    function gesturePage(index, dx, dy, count, threshold) {
+      const current = Math.max(0, Math.min(index, count - 1));
+      if (Math.abs(dx) < threshold || Math.abs(dx) < Math.abs(dy)) return current;
+      return Math.max(0, Math.min(current + (dx < 0 ? 1 : -1), count - 1));
+    }
+
+    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset, page, savePage, gesturePage };
     if (typeof module !== "undefined") module.exports = api;
     if (typeof Terrarium !== "undefined") Terrarium.grid = api;
   })();
@@ -2685,7 +2802,8 @@
     lastTouch = Date.now();
     if (e.target.closest("button")) return;
     const b = page === "home" ? babyAt(e.target) : null;
-    touch = { x: e.clientX, y: e.clientY, t: Date.now(), baby: b, moved: false, drag: false, pet: false, timer: null };
+    touch = { x: e.clientX, y: e.clientY, t: Date.now(), baby: b, moved: false, drag: false, pet: false, timer: null,
+              widgets: page === "home" && !!e.target.closest("#widgets.narrow") };
     if (b && !b.el.classList.contains("knocking")) {
       touch.timer = setTimeout(() => startPet(b), 550);
     }
@@ -2739,8 +2857,8 @@
     if (!t.moved) { tapAt(t.baby); return; }
     if (Date.now() - t.t > 900) return;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      // left and right move between pages
-      if (page === "clock") return;
+      // left and right move between pages (over the phone's widgets they turn widget pages)
+      if (page === "clock" || t.widgets) return;
       const i = PAGES.indexOf(page);
       const j = Math.max(0, Math.min(PAGES.length - 1, i + (dx < 0 ? 1 : -1)));
       showPage(PAGES[j]);

@@ -1,5 +1,5 @@
   /* ---------- widgets: the grid, the tiles, the strip ---------- */
-  #widgets, #strip {
+  #widgets, #strip, #widget-dots {
     --w-text: #f1ece3; --w-muted: #a39d93; --w-grey: #8a857c;
     --w-green: #6cc070; --w-amber: #f0b44c; --w-red: #e8736c;
     --w-blue: #6fb6e8; --w-lblue: #9fd8ff; --w-purple: #a58ae6;
@@ -17,6 +17,7 @@
     left: 16px; right: 16px; top: max(60px, calc(env(safe-area-inset-top) + 16px)); bottom: calc(25% + 36px);
   }
   .wtrack { display: flex; height: 100%; transition: transform .35s ease; }
+  @media (prefers-reduced-motion: reduce) { .wtrack { transition: none; } }
   .wpage {
     flex: none; width: 100%; height: 100%; display: grid; gap: var(--gap);
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
@@ -31,6 +32,16 @@
   .tile .lab { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--w-muted); }
   #widgets.narrow .tile .lab { font-size: 11px; }
   .tile .ph { margin-top: 6px; font-size: 14px; color: var(--w-muted); white-space: pre; }
+  #widget-dots {
+    position: absolute; z-index: 6; left: 50%; bottom: calc(25% + 9px); transform: translateX(-50%);
+    display: flex; align-items: center; justify-content: center; gap: 10px; height: 20px;
+  }
+  #widget-dots[hidden] { display: none; }
+  .widget-dot {
+    width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--w-muted); opacity: .48; cursor: pointer;
+  }
+  .widget-dot[aria-current="page"] { background: var(--w-text); opacity: 1; }
 
   /* the pets' strip: a panel along the bottom 25% with a ground line; the pets
      live in it and nowhere else. It takes touches (petting), the grid above it
