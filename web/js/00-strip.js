@@ -21,7 +21,31 @@
       if (r.y1 > H + t) out.push("bottom " + Math.round(r.y1 - H));
       return out;
     }
-    const api = { fit, standY, outside };
+    // Name tags in a row without covering each other. items: { c: the centre
+    // the tag wants (under its pet), w: its width }. The answer is how far to
+    // move each tag sideways, in the items' order: none when there is room,
+    // and never past lo or hi.
+    function spreadTags(items, lo, hi, gap) {
+      const order = items.map((_, i) => i).sort((a, b) => items[a].c - items[b].c);
+      const left = [];
+      order.forEach((i, k) => {
+        let x = Math.max(lo, items[i].c - items[i].w / 2);
+        if (k) { const j = order[k - 1]; x = Math.max(x, left[j] + items[j].w + gap); }
+        left[i] = x;
+      });
+      for (let k = order.length - 1; k >= 0; k--) {
+        const i = order[k];
+        let most = hi - items[i].w;
+        if (k < order.length - 1) { const j = order[k + 1]; most = Math.min(most, left[j] - gap - items[i].w); }
+        left[i] = Math.min(left[i], most);
+      }
+      return items.map((it, i) => left[i] - (it.c - it.w / 2));
+    }
+    // The widest a tag may be so n of them fit side by side in room.
+    function tagWidth(n, room, gap, max) {
+      return n > 1 ? Math.max(24, Math.min(max, (room - gap * (n - 1)) / n)) : max;
+    }
+    const api = { fit, standY, outside, spreadTags, tagWidth };
     if (typeof module !== "undefined") module.exports = api;
     return api;
   })();

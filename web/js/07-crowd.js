@@ -84,3 +84,23 @@
     });
     return out;
   }
+
+  // ---------- name tags never cover each other ----------
+  // The pets may brush past each other, but their tags slide aside (and get
+  // narrower when there is no room for all of them at full width).
+  const TAG_GAP = 6;
+  function layoutTags() {
+    const g = stripGeo(), box = strip.getBoundingClientRect(), x0 = box.left + strip.clientLeft;
+    const shown = babies.filter((b) => !b.gone && !b.el.classList.contains("away") && !b.el.classList.contains("close"));
+    const max = parseFloat(getComputedStyle(strip).getPropertyValue("--tag-max")) || 120;
+    const width = StripMath.tagWidth(shown.length, g.W - 2 * g.m, TAG_GAP, max) + "px";
+    const items = shown.map((b) => {
+      const cap = b.el.querySelector(".caption");
+      if (cap.style.maxWidth !== width) cap.style.maxWidth = width;
+      const r = b.pet.getBoundingClientRect();
+      return { cap, c: r.left + r.width / 2 - x0, w: cap.offsetWidth };
+    });
+    const shift = StripMath.spreadTags(items, g.m, g.W - g.m, TAG_GAP);
+    items.forEach((it, i) => { it.cap.style.translate = Math.round(shift[i]) + "px 0"; });
+  }
+  setInterval(layoutTags, 150);

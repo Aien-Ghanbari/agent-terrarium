@@ -138,15 +138,19 @@
       const pageIndex = Math.max(0, pages.indexOf(pageEl));
       const style = getComputedStyle(pageEl);
       const gapX = parseFloat(style.columnGap) || 0, gapY = parseFloat(style.rowGap) || 0;
-      const width = (pageEl.clientWidth - gapX * (grid.cols - 1)) / grid.cols;
-      const height = (pageEl.clientHeight - gapY * (grid.rows - 1)) / grid.rows;
+      // the cells are squares centred in the page: measure the tracks themselves
+      const width = parseFloat(style.gridTemplateColumns) || (pageEl.clientWidth - gapX * (grid.cols - 1)) / grid.cols;
+      const height = parseFloat(style.gridTemplateRows) || (pageEl.clientHeight - gapY * (grid.rows - 1)) / grid.rows;
+      const left = (pageEl.clientWidth - width * grid.cols - gapX * (grid.cols - 1)) / 2;
+      const top = (pageEl.clientHeight - height * grid.rows - gapY * (grid.rows - 1)) / 2;
       const rect = pageEl.getBoundingClientRect();
-      const x = event.clientX - rect.left - offset.x;
-      const y = event.clientY - rect.top - offset.y;
+      const x = event.clientX - rect.left - left - offset.x;
+      const y = event.clientY - rect.top - top - offset.y;
       return {
         page: pageIndex,
-        col: Math.round((x - (width + gapX) / 2) / (width + gapX)),
-        row: Math.round((y - (height + gapY) / 2) / (height + gapY)),
+        // the cell nearest the tile's top-left corner
+        col: Math.round(x / (width + gapX)),
+        row: Math.round(y / (height + gapY)),
       };
     }
 
