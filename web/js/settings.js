@@ -139,12 +139,12 @@
       root.appendChild(node("h1", "settings-title", "Settings"));
       root.appendChild(node("p", "setting-intro", "Swipe right or down to go back."));
 
-      const widgets = panel("Widgets", "Choose what is shown, set sizes and order, or edit the layout directly.");
+      const widgets = panel("Widgets", "Add or remove widgets and pick their size here. To move them, hold any widget on the home screen (or tap Move widgets), then drag it: dropped on another widget, the two swap places.");
       const widgetList = node("div", "setting-widget-list");
       widgets.appendChild(widgetList);
       const widgetActions = node("div", "setting-actions");
       widgetActions.append(
-        button("Edit layout", () => window.EditMode.start(), "setting-action"),
+        button("Move widgets", () => window.EditMode.start(), "setting-action"),
         button("Reset layout", () => {
           const kind = Terrarium.grid.kindFor(innerWidth);
           Terrarium.grid.reset(kind);
@@ -401,61 +401,87 @@
         }, { maximumAge: 0, timeout: 15000 });
       }
 
+      const SIZE_NAMES = { s: "Small", m: "Medium", l: "Large" };
       function drawWidgets() {
-        const grid = Terrarium.grid, kind = grid.kindFor(innerWidth), layout = grid.load(kind);
-        const definitions = Terrarium.widgets();
-        widgetList.textContent = "";
-        definitions.forEach((w) => {
-          const item = node("div", "setting-widget");
-          const title = node("label", "setting-widget-name");
-          const check = node("input");
-          check.type = "checkbox";
-          check.checked = Object.prototype.hasOwnProperty.call(layout.hidden, w.id) ? !layout.hidden[w.id] : w.on;
-          check.addEventListener("change", async () => {
-            const current = grid.load(kind);
-            const next = check.checked ? grid.add(current, w.id, definitions, grid.GRIDS[kind]) :
-              grid.hide(current, w.id, true, definitions, grid.GRIDS[kind]);
-            grid.save(kind, next);
-            if (w.id === "prs" || w.id === "nowplaying") {
-              try { await sendSetting(w.id === "prs" ? "github" : "nowplaying", check.checked); }
-              catch (e) { setStatus("widget-status", e.message || "Could not save Mac setting.", true); }
+        const grid = Terrarium.grid, kind = grid.kindFor(innerWidth), g = grid.GRIDS[kind];
+        const layout = grid.load(kind), definitions = Terrarium.widgets();
+        const hasData = (w) => !w.needs || !latest || w.needs.split(".").reduce((o, k) => o == null ? o : o[k], latest) != null;
+        const shownDefs = definitions.filter(hasData);
+        const placed = grid.place(grid.resolve(layout, shownDefs), g).placed;
+        const where = {};
+        placed.forEach((p) => { where[p.id] = p; });
+        const onScreen = placed.map((p) => definitions.find((w) => w.id === p.id))
+          .sort((a, b) => { const x = where[a.id], y = where[b.id]; return x.page - y.page || x.row - y.row || x.col - y.col; });
+        const off = definitions.filter((w) => !where[w.id]);
+
+        function save(next) {
+          grid.save(kind, next);
+          Terrarium.update(latest, page === "home");
+          drawWidgets();
+        }
+        async function macSetting(w, on) {
+          if (w.id !== "prs" && w.id !== "nowplaying") return;
+          try { await sendSetting(w.id === "prs" ? "github" : "nowplaying", on); }
+          catch (e) { setStatus("widget-status", e.message || "Could not save Mac setting.", true); }
+        }
+        function add(w) {
+          let next = grid.add(grid.load(kind), w.id, definitions, g);
+          const fits = (l) => grid.place(grid.resolve(l, shownDefs.concat(hasData(w) ? [] : [w])), g).placed.some((p) => p.id === w.id);
+          if (!fits(next)) {
+            for (const size of w.sizes) {
+              const tried = grid.resize(next, w.id, size, definitions, g);
+              if (fits(tried)) { next = tried; break; }
             }
-            Terrarium.update(latest, page === "home");
-            drawWidgets();
-          });
-          title.append(check, document.createTextNode(w.name));
-          item.appendChild(title);
-          const select = node("select", "setting-size");
-          select.setAttribute("aria-label", w.name + " size");
-          w.sizes.forEach((size) => {
-            const option = node("option", "", size.toUpperCase());
-            option.value = size;
-            select.appendChild(option);
-          });
-          select.value = layout.sizes[w.id] && w.sizes.includes(layout.sizes[w.id]) ? layout.sizes[w.id] : w.sizes[0];
-          select.addEventListener("change", () => {
-            const next = grid.resize(grid.load(kind), w.id, select.value, definitions, grid.GRIDS[kind]);
-            grid.save(kind, next);
-            Terrarium.update(latest, page === "home");
-            drawWidgets();
-          });
-          item.appendChild(select);
-          item.appendChild(button("↑", () => {
-            grid.save(kind, grid.reorder(grid.load(kind), w.id, -1, definitions, grid.GRIDS[kind]));
-            Terrarium.update(latest, page === "home");
-            drawWidgets();
-          }, "setting-order"));
-          item.appendChild(button("↓", () => {
-            grid.save(kind, grid.reorder(grid.load(kind), w.id, 1, definitions, grid.GRIDS[kind]));
-            Terrarium.update(latest, page === "home");
-            drawWidgets();
-          }, "setting-order"));
-          if (w.needs && latest && !w.needs.split(".").reduce((o, k) => o == null ? o : o[k], latest)) {
-            item.appendChild(node("small", "setting-unavailable", "No data from the Mac yet"));
           }
+          if (!fits(next)) {
+            setStatus("widget-status", "No room for " + w.name + ". Remove a widget or make one smaller first.", true);
+            return;
+          }
+          save(next);
+          setStatus("widget-status", w.name + " added.");
+          macSetting(w, true);
+        }
+
+        widgetList.textContent = "";
+        widgetList.appendChild(node("h3", "setting-widget-head", "On the home screen"));
+        if (!onScreen.length) widgetList.appendChild(node("p", "setting-intro", "None yet."));
+        onScreen.forEach((w) => {
+          const item = node("div", "setting-widget");
+          item.appendChild(node("span", "setting-widget-name", w.name));
+          if (w.sizes.length > 1) {
+            const sizes = node("div", "setting-sizes");
+            sizes.setAttribute("role", "group");
+            sizes.setAttribute("aria-label", w.name + " size");
+            ["s", "m", "l"].filter((size) => w.sizes.includes(size)).forEach((size) => {
+              const b = button(SIZE_NAMES[size] || size, () => {
+                const next = grid.resize(grid.load(kind), w.id, size, definitions, g);
+                if ((next.sizes[w.id] || w.sizes[0]) !== size) {
+                  setStatus("widget-status", "No room to make " + w.name + " " + SIZE_NAMES[size].toLowerCase() + ".", true);
+                  return;
+                }
+                save(next);
+              }, "setting-size-option");
+              b.setAttribute("aria-pressed", String(where[w.id].size === size));
+              sizes.appendChild(b);
+            });
+            item.appendChild(sizes);
+          }
+          item.appendChild(button("Remove", () => {
+            save(grid.hide(grid.load(kind), w.id, true, definitions, g));
+            macSetting(w, false);
+          }, "setting-remove"));
           widgetList.appendChild(item);
         });
-        setStatus("widget-status", "");
+
+        widgetList.appendChild(node("h3", "setting-widget-head", "Not shown"));
+        if (!off.length) widgetList.appendChild(node("p", "setting-intro", "Every widget is on the home screen."));
+        off.forEach((w) => {
+          const item = node("div", "setting-widget");
+          item.appendChild(node("span", "setting-widget-name", w.name));
+          if (!hasData(w)) item.appendChild(node("small", "setting-unavailable", "no data from the Mac yet"));
+          item.appendChild(button("Add", () => add(w), "setting-add"));
+          widgetList.appendChild(item);
+        });
       }
       status(widgets, "widget-status");
 

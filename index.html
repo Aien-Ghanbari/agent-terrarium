@@ -804,7 +804,7 @@
   .setting-field input[type="number"] { flex: 0 1 82px; }
   .setting-field:has(input[type="number"]) { flex: 0 1 130px; }
   .setting-actions, .setting-choices, .setting-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-  .setting-action, .setting-choice, .setting-order, .setting-result {
+  .setting-action, .setting-choice, .setting-order, .setting-result, .setting-remove, .setting-add {
     border: 1px solid #393630; border-radius: 9px; padding: 8px 11px; color: var(--text);
     background: #191815; font: inherit; font-size: 13px; cursor: pointer;
   }
@@ -814,7 +814,14 @@
   .setting-check input { accent-color: var(--accent); }
   .setting-status { min-height: 1.2em; margin: 5px 0; color: var(--dim); font-size: 13px; }
   .setting-status.error { color: var(--red); }
-  .setting-widget-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 16px; }
+  .setting-widget-list { display: flex; flex-direction: column; max-width: 620px; }
+  .setting-widget-head { margin: 14px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+  .setting-widget-head:first-child { margin-top: 0; }
+  .setting-sizes { display: inline-flex; border: 1px solid #454039; border-radius: 10px; overflow: hidden; }
+  .setting-sizes button { border: 0; border-radius: 0; padding: 7px 10px; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+  .setting-sizes button + button { border-left: 1px solid #454039; }
+  .setting-sizes button[aria-pressed="true"] { background: var(--accent); color: #17141f; font-weight: 600; }
+  .setting-remove, .setting-add { padding: 7px 12px; border-radius: 10px; font: inherit; font-size: 13px; }
   .setting-widget { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; padding: 7px 0; border-bottom: 1px solid #211f1c; }
   .setting-widget-name { display: flex; flex: 1 1 110px; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
   .setting-widget-name input { accent-color: var(--accent); }
@@ -824,8 +831,10 @@
   .setting-result { text-align: left; }
   .setting-textarea { width: 100%; resize: vertical; }
   .edit-toolbar {
-    position: absolute; z-index: 20; top: 8px; right: 8px; display: flex; gap: 8px;
+    position: absolute; z-index: 20; top: 4px; right: 8px; display: flex; gap: 8px;
   }
+  /* room for the toolbar, so it never covers a tile's buttons */
+  #widgets.editing { box-sizing: border-box; padding-top: 50px; }
   .edit-toolbar > button, .edit-add-list button {
     border: 1px solid #5b554b; border-radius: 10px; padding: 9px 12px; color: var(--text);
     background: #211f1c; font: inherit; font-size: 13px;
@@ -837,7 +846,15 @@
   .edit-add-list button { width: 100%; margin: 3px 0; text-align: left; }
   .edit-add-list p { color: var(--dim); font-size: 13px; }
   #widgets.editing .tile { outline: 1px dashed rgba(240, 180, 76, .55); cursor: grab; }
-  #widgets.editing .tile-dragging { z-index: 30; opacity: .8; cursor: grabbing; }
+  #widgets.editing .tile-dragging { z-index: 30; opacity: .85; cursor: grabbing; animation: none; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+  /* where the dragged tile will land */
+  .drop-ghost {
+    z-index: 1; pointer-events: none; border-radius: var(--round);
+    border: 2px dashed rgba(240, 180, 76, .85); background: rgba(240, 180, 76, .10);
+  }
+  /* on the phone: letting go here sends the tile to the next or previous page */
+  #widgets.edge-left { box-shadow: inset 6px 0 0 rgba(240, 180, 76, .8); }
+  #widgets.edge-right { box-shadow: inset -6px 0 0 rgba(240, 180, 76, .8); }
   .tile-edit-tools { position: absolute; z-index: 5; top: 7px; right: 7px; display: flex; align-items: center; gap: 5px; }
   .tile-edit-tools button {
     height: 28px; min-width: 28px; padding: 0 10px; border: 1px solid rgba(255,255,255,.32); border-radius: 14px;
@@ -1344,6 +1361,14 @@
         col: Math.max(0, Math.min(grid.cols - width, cell.col)),
         row: Math.max(0, Math.min(grid.rows - height, cell.row)),
       };
+      // Dropped on other widgets: they swap places with it, as on iOS.
+      const hit = others.filter((p) => p.page === target.page &&
+        p.col < target.col + width && target.col < p.col + SIZES[p.size][0] &&
+        p.row < target.row + height && target.row < p.row + SIZES[p.size][1]);
+      if (hit.length) {
+        const swapped = swap(l, id, origin, target, hit, widgets, grid);
+        if (swapped) return swapped;
+      }
       let best = null, bestScore = Infinity;
       for (let page = 0; page < grid.pages; page++) {
         for (let row = 0; row <= grid.rows - height; row++) {
@@ -1365,6 +1390,34 @@
       }
       if (best) l.cells[id] = best;
       settle(l, widgets, grid);
+      return l;
+    }
+
+    // The widget goes to target; the ones it lands on (hit) move over by the
+    // same step the other way, into the room it left. Everyone else stays put.
+    // Null when that does not fit (then move() looks for the nearest free cell).
+    function swap(layout, id, origin, target, hit, widgets, grid) {
+      if (!origin) return null;
+      const l = copyLayout(layout);
+      const dp = origin.page - target.page, dc = origin.col - target.col, dr = origin.row - target.row;
+      l.cells[id] = { page: target.page, col: target.col, row: target.row };
+      const moved = hit.map((p) => p.id);
+      hit.forEach((p) => { l.cells[p.id] = { page: p.page + dp, col: p.col + dc, row: p.row + dr }; });
+      const items = resolve(l, widgets).filter((it) => !it.hidden);
+      // it first, then those keeping their cells, then the swapped ones, and
+      // last any with no cell yet, so they cannot take the swapped ones' room
+      const stays = (it) => it.id !== id && moved.indexOf(it.id) < 0;
+      const ordered = items.filter((it) => it.id === id)
+        .concat(items.filter((it) => stays(it) && it.cell))
+        .concat(items.filter((it) => moved.indexOf(it.id) >= 0))
+        .concat(items.filter((it) => stays(it) && !it.cell));
+      const out = place(ordered, grid);
+      // nobody who had room before may lose it
+      const before = place(resolve(layout, widgets).filter((it) => !it.hidden), grid).placed.map((p) => p.id);
+      if (before.some((pid) => !out.placed.some((p) => p.id === pid))) return null;
+      const me = out.placed.find((p) => p.id === id);
+      if (!me || me.col !== target.col || me.row !== target.row) return null;
+      out.placed.forEach((p) => { l.cells[p.id] = { page: p.page, col: p.col, row: p.row }; });
       return l;
     }
 
@@ -1477,7 +1530,7 @@
       return Math.max(0, Math.min(current + (dx < 0 ? 1 : -1), count - 1));
     }
 
-    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset, page, savePage, gesturePage,
+    const api = { SIZES, GRIDS, DEFAULTS, kindFor, defaultLayout, resolve, place, sanitize, load, save, reset, page, savePage, gesturePage, swap,
                   move, resize, hide, add, reorder };
     if (typeof module !== "undefined") module.exports = api;
     if (typeof Terrarium !== "undefined") Terrarium.grid = api;
@@ -3518,7 +3571,11 @@
 
     function gridRoot() { return document.getElementById("widgets"); }
     function kind() { return Terrarium.grid.kindFor(innerWidth); }
-    function definitions() { return Terrarium.widgets(); }
+    // the widgets the screen can show now (one with no data yet takes no room)
+    function definitions() {
+      const latest = typeof data === "undefined" ? null : data;
+      return Terrarium.widgets().filter((w) => available(w, latest));
+    }
 
     function persist(layout) {
       const k = kind();
@@ -3534,7 +3591,8 @@
       if (toolbar) toolbar.remove();
       toolbar = null;
       addList = null;
-      document.querySelectorAll(".tile-edit-tools").forEach((el) => el.remove());
+      document.querySelectorAll(".tile-edit-tools, .drop-ghost").forEach((el) => el.remove());
+      if (root) root.classList.remove("edge-left", "edge-right");
       document.querySelectorAll(".tile").forEach((el) => {
         el.classList.remove("wiggle", "tile-dragging");
         el.style.transform = "";
@@ -3589,7 +3647,7 @@
       if (!addList) return;
       addList.textContent = "";
       const k = kind(), layout = Terrarium.grid.load(k);
-      const defs = definitions();
+      const defs = Terrarium.widgets();
       const shownIds = new Set(Array.from(gridRoot().querySelectorAll(".tile")).map((el) => el.dataset.id));
       defs.forEach((w) => {
         const hidden = Object.prototype.hasOwnProperty.call(layout.hidden, w.id) ? layout.hidden[w.id] : !w.on;
@@ -3598,7 +3656,7 @@
         const hasData = available(w, typeof data === "undefined" ? null : data);
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = w.name + (!hasData ? " · no data yet" : (!hidden && !onGrid ? " · tap to fit or make room" : ""));
+        button.textContent = w.name + (!hasData ? " · no data yet" : (!hidden && !onGrid ? " · no room on the screen" : ""));
         button.addEventListener("click", () => {
           const grid = Terrarium.grid.GRIDS[kind()];
           let next = Terrarium.grid.add(Terrarium.grid.load(kind()), w.id, defs, grid);
@@ -3609,6 +3667,13 @@
               const out = Terrarium.grid.place(Terrarium.grid.resolve(tried, defs.filter((d) => available(d, typeof data === "undefined" ? null : data))), grid).placed;
               if (out.some((p) => p.id === w.id)) { next = tried; break; }
             }
+          }
+          const fits = Terrarium.grid.place(Terrarium.grid.resolve(next, defs.filter((d) => available(d, typeof data === "undefined" ? null : data))), grid).placed
+            .some((p) => p.id === w.id);
+          if (!fits) {
+            // the screen is full: say so, and change nothing
+            button.textContent = w.name + " · no room: remove a widget or make one smaller first";
+            return;
           }
           persist(next);
           drawAddList();
@@ -3683,21 +3748,65 @@
       };
     }
 
+    // ---- holding and dragging a tile ----
+    // Hold a tile for half a second to start editing; then drag it. While it
+    // moves, an outline shows where it will land: on another widget, the two
+    // swap. On the phone, let go at the left or right edge to send it to the
+    // page before or after.
+    const HOLD = 450, EDGE = 32;
+    let ghost = null;
+
+    function edgeSide(event) {
+      if (kind() !== "narrow") return 0;
+      const r = gridRoot().getBoundingClientRect();
+      if (event.clientX < r.left + EDGE) return -1;
+      if (event.clientX > r.right - EDGE) return 1;
+      return 0;
+    }
+
+    function showGhost(tile, cell, side) {
+      const pageEl = tile.parentElement;
+      if (!ghost) { ghost = document.createElement("div"); ghost.className = "drop-ghost"; }
+      const root = gridRoot();
+      root.classList.toggle("edge-left", side < 0);
+      root.classList.toggle("edge-right", side > 0);
+      if (side) { ghost.remove(); return; }
+      const grid = Terrarium.grid.GRIDS[kind()];
+      const [w, h] = Terrarium.grid.SIZES[tile.dataset.size] || [1, 1];
+      const col = Math.max(0, Math.min(grid.cols - w, cell.col)), row = Math.max(0, Math.min(grid.rows - h, cell.row));
+      ghost.style.gridColumn = col + 1 + " / span " + w;
+      ghost.style.gridRow = row + 1 + " / span " + h;
+      if (ghost.parentNode !== pageEl) pageEl.appendChild(ghost);
+    }
+
+    function clearDrag(tile) {
+      if (ghost) ghost.remove();
+      const root = gridRoot();
+      if (root) root.classList.remove("edge-left", "edge-right");
+      if (tile) {
+        tile.style.transform = "";
+        tile.classList.remove("tile-dragging");
+      }
+    }
+
     function pointerDown(event) {
       if (event.button !== undefined && event.button !== 0) return false;
       const tile = event.target.closest && event.target.closest(".tile");
-      if (!tile || event.target.closest(".tile-edit-tools")) return false;
+      if (!tile || event.target.closest(".tile-edit-tools") || event.target.closest(".edit-toolbar")) return false;
       clearTimeout(timer);
       const rect = tile.getBoundingClientRect();
       pointer = { tile, id: event.pointerId, x: event.clientX, y: event.clientY,
                   offset: { x: event.clientX - rect.left, y: event.clientY - rect.top },
                   dx: 0, dy: 0, held: false, dragging: false };
+      // keep getting this finger's moves even when it leaves the tile or the grid
+      try { tile.setPointerCapture(event.pointerId); } catch (e) { /* not a real pointer */ }
       if (!active) {
         timer = setTimeout(() => {
           if (!pointer) return;
           pointer.held = true;
           start();
-        }, 500);
+          if (navigator.vibrate) navigator.vibrate(10);
+        }, HOLD);
       }
       return false;
     }
@@ -3706,18 +3815,19 @@
       if (!pointer || (pointer.id !== undefined && pointer.id !== event.pointerId)) return;
       pointer.dx = event.clientX - pointer.x;
       pointer.dy = event.clientY - pointer.y;
-      if (!active && Math.hypot(pointer.dx, pointer.dy) > 10) {
-        clearTimeout(timer);
-        pointer = null;
+      if (!active) {
+        // a swipe or a scroll, not a hold
+        if (Math.hypot(pointer.dx, pointer.dy) > 10) { clearTimeout(timer); pointer = null; }
         return;
       }
-      if (!active) return;
-      if (Math.hypot(pointer.dx, pointer.dy) > 8) {
+      if (!pointer.dragging && Math.hypot(pointer.dx, pointer.dy) > 6) {
         pointer.dragging = true;
         pointer.tile.classList.add("tile-dragging");
-        pointer.tile.style.transform = "translate(" + pointer.dx + "px," + pointer.dy + "px)";
       }
-      if (pointer.dragging) event.preventDefault();
+      if (!pointer.dragging) return;
+      event.preventDefault();
+      pointer.tile.style.transform = "translate(" + pointer.dx + "px," + pointer.dy + "px)";
+      showGhost(pointer.tile, cellAt(event, pointer.tile, pointer.offset), edgeSide(event));
     }
 
     function pointerUp(event) {
@@ -3727,29 +3837,28 @@
       pointer = null;
       if (!active) return false;
       if (current.dragging) {
+        const id = current.tile.dataset.id, k = kind(), defs = definitions(), grid = Terrarium.grid.GRIDS[k];
+        const side = edgeSide(event);
         const target = cellAt(event, current.tile, current.offset);
-        const k = kind(), defs = definitions();
-        let nextPage = null;
-        if (k === "narrow") {
-          const currentPage = Number(document.querySelector('#widget-dots [aria-current="page"]')?.dataset.page) || 0;
-          const pageWidth = current.tile.parentElement.clientWidth;
-          if (Math.abs(current.dx) > pageWidth * .2 && Math.abs(current.dx) > Math.abs(current.dy)) {
-            nextPage = Math.max(0, currentPage + (current.dx < 0 ? 1 : -1));
-            target.page = nextPage;
-          }
-        }
-        current.tile.style.transform = "";
-        current.tile.classList.remove("tile-dragging");
-        if (nextPage !== null) {
-          Terrarium.tileDragHook(current.tile.dataset.id, nextPage);
-          Terrarium.go(nextPage);
+        clearDrag(current.tile);
+        if (side) {
+          const from = Number(document.querySelector('#widget-dots [aria-current="page"]')?.dataset.page) || 0;
+          pageChanged(id, Math.max(0, from + side), from);
+          Terrarium.go(Math.max(0, from + side));
         } else {
-          persist(Terrarium.grid.move(Terrarium.grid.load(k), current.tile.dataset.id, target, defs, Terrarium.grid.GRIDS[k]));
+          persist(Terrarium.grid.move(Terrarium.grid.load(k), id, target, defs, grid));
         }
       }
       event.preventDefault();
       event.stopPropagation();
-      return current.dragging || current.held;
+      return current.dragging || current.held || active;
+    }
+
+    function pointerCancel(event) {
+      if (!pointer || (pointer.id !== undefined && pointer.id !== event.pointerId)) return;
+      clearTimeout(timer);
+      clearDrag(pointer.tile);
+      pointer = null;
     }
 
     function pageChanged(id, targetPage, fromPage) {
@@ -3765,6 +3874,7 @@
     if (root) {
       root.addEventListener("pointerdown", pointerDown);
       root.addEventListener("pointermove", pointerMove);
+      root.addEventListener("pointercancel", pointerCancel);
     }
 
     return { get active() { return active; }, start, stop, decorate, pointerDown, pointerUp, pageChanged };
@@ -4016,12 +4126,12 @@
       root.appendChild(node("h1", "settings-title", "Settings"));
       root.appendChild(node("p", "setting-intro", "Swipe right or down to go back."));
 
-      const widgets = panel("Widgets", "Choose what is shown, set sizes and order, or edit the layout directly.");
+      const widgets = panel("Widgets", "Add or remove widgets and pick their size here. To move them, hold any widget on the home screen (or tap Move widgets), then drag it: dropped on another widget, the two swap places.");
       const widgetList = node("div", "setting-widget-list");
       widgets.appendChild(widgetList);
       const widgetActions = node("div", "setting-actions");
       widgetActions.append(
-        button("Edit layout", () => window.EditMode.start(), "setting-action"),
+        button("Move widgets", () => window.EditMode.start(), "setting-action"),
         button("Reset layout", () => {
           const kind = Terrarium.grid.kindFor(innerWidth);
           Terrarium.grid.reset(kind);
@@ -4278,61 +4388,87 @@
         }, { maximumAge: 0, timeout: 15000 });
       }
 
+      const SIZE_NAMES = { s: "Small", m: "Medium", l: "Large" };
       function drawWidgets() {
-        const grid = Terrarium.grid, kind = grid.kindFor(innerWidth), layout = grid.load(kind);
-        const definitions = Terrarium.widgets();
-        widgetList.textContent = "";
-        definitions.forEach((w) => {
-          const item = node("div", "setting-widget");
-          const title = node("label", "setting-widget-name");
-          const check = node("input");
-          check.type = "checkbox";
-          check.checked = Object.prototype.hasOwnProperty.call(layout.hidden, w.id) ? !layout.hidden[w.id] : w.on;
-          check.addEventListener("change", async () => {
-            const current = grid.load(kind);
-            const next = check.checked ? grid.add(current, w.id, definitions, grid.GRIDS[kind]) :
-              grid.hide(current, w.id, true, definitions, grid.GRIDS[kind]);
-            grid.save(kind, next);
-            if (w.id === "prs" || w.id === "nowplaying") {
-              try { await sendSetting(w.id === "prs" ? "github" : "nowplaying", check.checked); }
-              catch (e) { setStatus("widget-status", e.message || "Could not save Mac setting.", true); }
+        const grid = Terrarium.grid, kind = grid.kindFor(innerWidth), g = grid.GRIDS[kind];
+        const layout = grid.load(kind), definitions = Terrarium.widgets();
+        const hasData = (w) => !w.needs || !latest || w.needs.split(".").reduce((o, k) => o == null ? o : o[k], latest) != null;
+        const shownDefs = definitions.filter(hasData);
+        const placed = grid.place(grid.resolve(layout, shownDefs), g).placed;
+        const where = {};
+        placed.forEach((p) => { where[p.id] = p; });
+        const onScreen = placed.map((p) => definitions.find((w) => w.id === p.id))
+          .sort((a, b) => { const x = where[a.id], y = where[b.id]; return x.page - y.page || x.row - y.row || x.col - y.col; });
+        const off = definitions.filter((w) => !where[w.id]);
+
+        function save(next) {
+          grid.save(kind, next);
+          Terrarium.update(latest, page === "home");
+          drawWidgets();
+        }
+        async function macSetting(w, on) {
+          if (w.id !== "prs" && w.id !== "nowplaying") return;
+          try { await sendSetting(w.id === "prs" ? "github" : "nowplaying", on); }
+          catch (e) { setStatus("widget-status", e.message || "Could not save Mac setting.", true); }
+        }
+        function add(w) {
+          let next = grid.add(grid.load(kind), w.id, definitions, g);
+          const fits = (l) => grid.place(grid.resolve(l, shownDefs.concat(hasData(w) ? [] : [w])), g).placed.some((p) => p.id === w.id);
+          if (!fits(next)) {
+            for (const size of w.sizes) {
+              const tried = grid.resize(next, w.id, size, definitions, g);
+              if (fits(tried)) { next = tried; break; }
             }
-            Terrarium.update(latest, page === "home");
-            drawWidgets();
-          });
-          title.append(check, document.createTextNode(w.name));
-          item.appendChild(title);
-          const select = node("select", "setting-size");
-          select.setAttribute("aria-label", w.name + " size");
-          w.sizes.forEach((size) => {
-            const option = node("option", "", size.toUpperCase());
-            option.value = size;
-            select.appendChild(option);
-          });
-          select.value = layout.sizes[w.id] && w.sizes.includes(layout.sizes[w.id]) ? layout.sizes[w.id] : w.sizes[0];
-          select.addEventListener("change", () => {
-            const next = grid.resize(grid.load(kind), w.id, select.value, definitions, grid.GRIDS[kind]);
-            grid.save(kind, next);
-            Terrarium.update(latest, page === "home");
-            drawWidgets();
-          });
-          item.appendChild(select);
-          item.appendChild(button("↑", () => {
-            grid.save(kind, grid.reorder(grid.load(kind), w.id, -1, definitions, grid.GRIDS[kind]));
-            Terrarium.update(latest, page === "home");
-            drawWidgets();
-          }, "setting-order"));
-          item.appendChild(button("↓", () => {
-            grid.save(kind, grid.reorder(grid.load(kind), w.id, 1, definitions, grid.GRIDS[kind]));
-            Terrarium.update(latest, page === "home");
-            drawWidgets();
-          }, "setting-order"));
-          if (w.needs && latest && !w.needs.split(".").reduce((o, k) => o == null ? o : o[k], latest)) {
-            item.appendChild(node("small", "setting-unavailable", "No data from the Mac yet"));
           }
+          if (!fits(next)) {
+            setStatus("widget-status", "No room for " + w.name + ". Remove a widget or make one smaller first.", true);
+            return;
+          }
+          save(next);
+          setStatus("widget-status", w.name + " added.");
+          macSetting(w, true);
+        }
+
+        widgetList.textContent = "";
+        widgetList.appendChild(node("h3", "setting-widget-head", "On the home screen"));
+        if (!onScreen.length) widgetList.appendChild(node("p", "setting-intro", "None yet."));
+        onScreen.forEach((w) => {
+          const item = node("div", "setting-widget");
+          item.appendChild(node("span", "setting-widget-name", w.name));
+          if (w.sizes.length > 1) {
+            const sizes = node("div", "setting-sizes");
+            sizes.setAttribute("role", "group");
+            sizes.setAttribute("aria-label", w.name + " size");
+            ["s", "m", "l"].filter((size) => w.sizes.includes(size)).forEach((size) => {
+              const b = button(SIZE_NAMES[size] || size, () => {
+                const next = grid.resize(grid.load(kind), w.id, size, definitions, g);
+                if ((next.sizes[w.id] || w.sizes[0]) !== size) {
+                  setStatus("widget-status", "No room to make " + w.name + " " + SIZE_NAMES[size].toLowerCase() + ".", true);
+                  return;
+                }
+                save(next);
+              }, "setting-size-option");
+              b.setAttribute("aria-pressed", String(where[w.id].size === size));
+              sizes.appendChild(b);
+            });
+            item.appendChild(sizes);
+          }
+          item.appendChild(button("Remove", () => {
+            save(grid.hide(grid.load(kind), w.id, true, definitions, g));
+            macSetting(w, false);
+          }, "setting-remove"));
           widgetList.appendChild(item);
         });
-        setStatus("widget-status", "");
+
+        widgetList.appendChild(node("h3", "setting-widget-head", "Not shown"));
+        if (!off.length) widgetList.appendChild(node("p", "setting-intro", "Every widget is on the home screen."));
+        off.forEach((w) => {
+          const item = node("div", "setting-widget");
+          item.appendChild(node("span", "setting-widget-name", w.name));
+          if (!hasData(w)) item.appendChild(node("small", "setting-unavailable", "no data from the Mac yet"));
+          item.appendChild(button("Add", () => add(w), "setting-add"));
+          widgetList.appendChild(item);
+        });
       }
       status(widgets, "widget-status");
 

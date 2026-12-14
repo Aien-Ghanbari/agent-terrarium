@@ -22,7 +22,7 @@
   .setting-field input[type="number"] { flex: 0 1 82px; }
   .setting-field:has(input[type="number"]) { flex: 0 1 130px; }
   .setting-actions, .setting-choices, .setting-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-  .setting-action, .setting-choice, .setting-order, .setting-result {
+  .setting-action, .setting-choice, .setting-order, .setting-result, .setting-remove, .setting-add {
     border: 1px solid #393630; border-radius: 9px; padding: 8px 11px; color: var(--text);
     background: #191815; font: inherit; font-size: 13px; cursor: pointer;
   }
@@ -32,7 +32,14 @@
   .setting-check input { accent-color: var(--accent); }
   .setting-status { min-height: 1.2em; margin: 5px 0; color: var(--dim); font-size: 13px; }
   .setting-status.error { color: var(--red); }
-  .setting-widget-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 16px; }
+  .setting-widget-list { display: flex; flex-direction: column; max-width: 620px; }
+  .setting-widget-head { margin: 14px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+  .setting-widget-head:first-child { margin-top: 0; }
+  .setting-sizes { display: inline-flex; border: 1px solid #454039; border-radius: 10px; overflow: hidden; }
+  .setting-sizes button { border: 0; border-radius: 0; padding: 7px 10px; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+  .setting-sizes button + button { border-left: 1px solid #454039; }
+  .setting-sizes button[aria-pressed="true"] { background: var(--accent); color: #17141f; font-weight: 600; }
+  .setting-remove, .setting-add { padding: 7px 12px; border-radius: 10px; font: inherit; font-size: 13px; }
   .setting-widget { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; padding: 7px 0; border-bottom: 1px solid #211f1c; }
   .setting-widget-name { display: flex; flex: 1 1 110px; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
   .setting-widget-name input { accent-color: var(--accent); }
@@ -42,8 +49,10 @@
   .setting-result { text-align: left; }
   .setting-textarea { width: 100%; resize: vertical; }
   .edit-toolbar {
-    position: absolute; z-index: 20; top: 8px; right: 8px; display: flex; gap: 8px;
+    position: absolute; z-index: 20; top: 4px; right: 8px; display: flex; gap: 8px;
   }
+  /* room for the toolbar, so it never covers a tile's buttons */
+  #widgets.editing { box-sizing: border-box; padding-top: 50px; }
   .edit-toolbar > button, .edit-add-list button {
     border: 1px solid #5b554b; border-radius: 10px; padding: 9px 12px; color: var(--text);
     background: #211f1c; font: inherit; font-size: 13px;
@@ -55,7 +64,15 @@
   .edit-add-list button { width: 100%; margin: 3px 0; text-align: left; }
   .edit-add-list p { color: var(--dim); font-size: 13px; }
   #widgets.editing .tile { outline: 1px dashed rgba(240, 180, 76, .55); cursor: grab; }
-  #widgets.editing .tile-dragging { z-index: 30; opacity: .8; cursor: grabbing; }
+  #widgets.editing .tile-dragging { z-index: 30; opacity: .85; cursor: grabbing; animation: none; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
+  /* where the dragged tile will land */
+  .drop-ghost {
+    z-index: 1; pointer-events: none; border-radius: var(--round);
+    border: 2px dashed rgba(240, 180, 76, .85); background: rgba(240, 180, 76, .10);
+  }
+  /* on the phone: letting go here sends the tile to the next or previous page */
+  #widgets.edge-left { box-shadow: inset 6px 0 0 rgba(240, 180, 76, .8); }
+  #widgets.edge-right { box-shadow: inset -6px 0 0 rgba(240, 180, 76, .8); }
   .tile-edit-tools { position: absolute; z-index: 5; top: 7px; right: 7px; display: flex; align-items: center; gap: 5px; }
   .tile-edit-tools button {
     height: 28px; min-width: 28px; padding: 0 10px; border: 1px solid rgba(255,255,255,.32); border-radius: 14px;

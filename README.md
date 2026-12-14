@@ -145,7 +145,7 @@ some to the Mac (every screen shows the same thing).
 
 | Section | What |
 |---|---|
-| Widgets | a switch for each widget, built in and your own; its size; the order; *Edit layout*; *Reset layout* |
+| Widgets | what is on the home screen and what is not, with *Add* and *Remove*; each widget's size; *Move widgets*; *Reset layout*. To move a widget, hold it and drag it: dropped on another widget, the two swap places; on the phone, drop it at the left or right edge to send it to the page before or after |
 | Place | the place for weather, sun and air: search by name, or *Use this device's location once*, or *No place* |
 | Calendar | paste your calendar's secret iCal address; *Remove*; the countdown words |
 | GitHub | pull requests on or off |

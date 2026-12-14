@@ -193,12 +193,13 @@ test("horizontal gestures change one page, ignore vertical movement and stay in 
   assert.strictEqual(g.gesturePage(2, -60, 0, 3, 40), 2);
 });
 
-test("edit operations move to a free cell and preserve the layout in storage", () => {
+test("dropping on a widget swaps the two, and the layout is kept in storage", () => {
   const widgets = [{ id: "a", sizes: ["s", "m"], on: true }, { id: "b", sizes: ["s"], on: true }];
   const layout = { order: ["a", "b"], cells: { a: { page: 0, col: 0, row: 0 }, b: { page: 0, col: 1, row: 0 } },
                    sizes: { a: "s", b: "s" }, hidden: {} };
   const moved = g.move(layout, "a", { page: 0, col: 1, row: 0 }, widgets, WIDE);
-  assert.deepStrictEqual(moved.cells.a, { page: 0, col: 2, row: 0 });
+  assert.deepStrictEqual(moved.cells.a, { page: 0, col: 1, row: 0 });
+  assert.deepStrictEqual(moved.cells.b, { page: 0, col: 0, row: 0 });
   const mem = { data: {}, getItem(k) { return this.data[k] || null; }, setItem(k, v) { this.data[k] = String(v); } };
   g.save("wide", moved, mem);
   assert.deepStrictEqual(g.load("wide", mem), moved);
@@ -241,4 +242,38 @@ test("the kind follows the width", () => {
   assert.strictEqual(g.kindFor(900), "wide");
   assert.strictEqual(g.kindFor(899), "narrow");
   assert.strictEqual(g.kindFor(390), "narrow");
+});
+
+test("dropping a widget on another swaps them, even on a full grid", () => {
+  const defs = g.DEFAULTS.wide.map(([id, size]) => ({ id, sizes: ["s", "m", "l"], on: true }));
+  const full = g.defaultLayout("wide");
+  // clock (small, column 2) dropped on weather (small, column 3)
+  const a = g.move(full, "clock", { page: 0, col: 3, row: 0 }, defs, WIDE);
+  assert.deepStrictEqual([a.cells.clock.col, a.cells.weather.col], [3, 2]);
+  // usage (large, columns 0-1) dropped on agents (large, columns 4-5, rows 1-2)
+  const b = g.move(full, "usage", { page: 0, col: 4, row: 1 }, defs, WIDE);
+  assert.deepStrictEqual(b.cells.usage, { page: 0, col: 4, row: 1 });
+  assert.deepStrictEqual(b.cells.agents, { page: 0, col: 0, row: 0 });
+  // nobody else moved, and nothing fell off the grid
+  const out = g.place(g.resolve(b, defs), WIDE);
+  assert.strictEqual(out.overflow.length, 0);
+  assert.deepStrictEqual(b.cells.mac, full.cells.mac);
+});
+
+test("a swap that cannot fit leaves the layout as it was", () => {
+  const defs = g.DEFAULTS.wide.map(([id]) => ({ id, sizes: ["s", "m", "l"], on: true }));
+  const full = g.defaultLayout("wide");
+  // the small clock onto the large usage tile: usage cannot fit in the clock's one cell
+  const c = g.move(full, "clock", { page: 0, col: 0, row: 0 }, defs, WIDE);
+  assert.deepStrictEqual(c.cells.usage, full.cells.usage);
+  const out = g.place(g.resolve(c, defs), WIDE);
+  assert.strictEqual(out.overflow.length, 0);
+});
+
+test("a swap still works when some switched-on widget has no room on the full grid", () => {
+  const defs = g.DEFAULTS.wide.map(([id]) => ({ id, sizes: ["s", "m", "l"], on: true }))
+    .concat([{ id: "extra", sizes: ["s"], on: true }]);
+  const full = g.defaultLayout("wide");
+  const a = g.move(full, "clock", { page: 0, col: 3, row: 0 }, defs, WIDE);
+  assert.deepStrictEqual([a.cells.clock.col, a.cells.weather.col], [3, 2]);
 });
