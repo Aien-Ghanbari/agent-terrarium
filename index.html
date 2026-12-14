@@ -387,6 +387,21 @@
     }
     #strip .caption { font-size: 12px; line-height: 16px; padding: 3px 9px; border-radius: 10px; }
   }
+  /* ---------- the Battery tile ---------- */
+  .w-battery { align-items: center; }
+  .w-battery .lab { align-self: flex-start; }
+  .bt-dial { position: relative; flex: 0 1 76px; width: 76px; max-width: 100%; aspect-ratio: 1; margin-top: 8px; min-height: 0; }
+  .bt-dial svg { display: block; width: 100%; height: 100%; }
+  .bt-back, .bt-bar { fill: none; stroke-width: 9; stroke-linecap: round; }
+  .bt-back { stroke: #24262b; }
+  .bt-bar { stroke: var(--w-green); transition: stroke-dasharray 1s ease, stroke .6s; }
+  .w-battery[data-tone="warn"] .bt-bar { stroke: var(--w-amber); }
+  .w-battery[data-tone="low"] .bt-bar { stroke: var(--w-red); }
+  .bt-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .bt-mid b { font-size: 22px; line-height: 24px; font-variant-numeric: tabular-nums; }
+  .bt-mid span { font-size: 10px; color: var(--w-muted); }
+  .bt-foot { margin-top: auto; font-size: 12px; color: var(--w-muted); white-space: nowrap; }
+  .w-battery.old .bt-foot { color: var(--w-amber); }
   /* ---------- the Clock and Break tiles ---------- */
   .w-clock { justify-content: center; align-items: center; text-align: center; }
   .ck-time { font-size: 46px; font-weight: 700; letter-spacing: -.03em; line-height: 50px; font-variant-numeric: tabular-nums; }
@@ -2734,13 +2749,82 @@
     sizes: ["l", "m"],
     render: Terrarium.placeholder("Agents"),
   });
-  // placeholder: the real Battery widget replaces this file
-  Terrarium.widget({
-    id: "battery",
-    name: "Battery",
-    sizes: ["s"],
-    render: Terrarium.placeholder("Battery"),
-  });
+  // ---------- the Battery widget: the Mac's charge ----------
+  // The pure part touches no page, so Node can test it: tests/battery.test.js
+  // loads this file. data.battery is { pct, state, mins, t } from sources/battery.py.
+  const BatteryMath = (function () {
+    const pad = n => String(n).padStart(2, "0");
+    // green, amber under 20, red under 10
+    function tone(pct) { return pct < 10 ? "low" : pct < 20 ? "warn" : "ok"; }
+    // the bottom line; old is true when the Mac is gone (the number is then as of t)
+    function line(b, old) {
+      if (old && b.t) {
+        const d = new Date(b.t * 1000);
+        return "as of " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+      }
+      if (b.state === "charged") return "charged";
+      if (b.state === "plugged") return "plugged in";
+      if (b.state === "charging") {
+        if (!b.mins || !b.t) return "charging";
+        const d = new Date((b.t + b.mins * 60) * 1000);
+        return "charging · full " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+      }
+      if (!b.mins) return "on battery";
+      const h = Math.floor(b.mins / 60), m = b.mins % 60;
+      return "on battery · " + [h ? h + " h" : "", m || !h ? m + " min" : ""].filter(Boolean).join(" ") + " left";
+    }
+    const api = { tone, line };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
+
+  if (typeof Terrarium !== "undefined") {
+    const SVGNS = "http://www.w3.org/2000/svg";
+    function btSvg(parent, tag, attrs) {
+      const n = document.createElementNS(SVGNS, tag);
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      parent.appendChild(n);
+      return n;
+    }
+    Terrarium.widget({
+      id: "battery",
+      name: "Battery",
+      sizes: ["s"],
+      needs: "battery",
+      render(el, b) {
+        let ref = el._bt;
+        if (!ref || !el.contains(ref.root)) {
+          el.textContent = "";
+          el.classList.add("w-battery");
+          const lab = document.createElement("div");
+          lab.className = "lab"; lab.textContent = "Battery";
+          const dial = document.createElement("div");
+          dial.className = "bt-dial";
+          const svg = btSvg(dial, "svg", { viewBox: "0 0 100 100", "aria-hidden": "true" });
+          const arc = "M21.7 78.3 A40 40 0 1 1 78.3 78.3";
+          btSvg(svg, "path", { d: arc, class: "bt-back" });
+          const bar = btSvg(svg, "path", { d: arc, class: "bt-bar", pathLength: 100, "stroke-dasharray": "0 100" });
+          const mid = document.createElement("div");
+          mid.className = "bt-mid";
+          const big = document.createElement("b"), small = document.createElement("span");
+          small.textContent = "%";
+          mid.append(big, small);
+          dial.appendChild(mid);
+          const foot = document.createElement("div");
+          foot.className = "bt-foot";
+          el.append(lab, dial, foot);
+          ref = el._bt = { root: dial, bar, big, foot };
+        }
+        const pct = Math.max(0, Math.min(100, Number(b.pct) || 0));
+        const old = typeof lostMac === "function" && lostMac();
+        el.dataset.tone = BatteryMath.tone(pct);
+        el.classList.toggle("old", !!old);
+        ref.bar.setAttribute("stroke-dasharray", Math.max(pct ? 0.5 : 0, pct) + " 100");
+        ref.big.textContent = Math.round(pct);
+        ref.foot.textContent = BatteryMath.line(b, old);
+      },
+    });
+  }
   // ---------- the Break widget: how long until the next stretch ----------
   // The pure part touches no page, so Node can test it: tests/clock-break.test.js
   // loads this file. The timing is the knock's (08-knock.js): BREAK_AFTER of
