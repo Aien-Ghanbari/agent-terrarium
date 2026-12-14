@@ -1,0 +1,15 @@
+  /* ---------- the Battery tile ---------- */
+  .w-battery { align-items: center; }
+  .w-battery .lab { align-self: flex-start; }
+  .bt-dial { position: relative; flex: 0 1 76px; width: 76px; max-width: 100%; aspect-ratio: 1; margin-top: 8px; min-height: 0; }
+  .bt-dial svg { display: block; width: 100%; height: 100%; }
+  .bt-back, .bt-bar { fill: none; stroke-width: 9; stroke-linecap: round; }
+  .bt-back { stroke: #24262b; }
+  .bt-bar { stroke: var(--w-green); transition: stroke-dasharray 1s ease, stroke .6s; }
+  .w-battery[data-tone="warn"] .bt-bar { stroke: var(--w-amber); }
+  .w-battery[data-tone="low"] .bt-bar { stroke: var(--w-red); }
+  .bt-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .bt-mid b { font-size: 22px; line-height: 24px; font-variant-numeric: tabular-nums; }
+  .bt-mid span { font-size: 10px; color: var(--w-muted); }
+  .bt-foot { margin-top: auto; font-size: 12px; color: var(--w-muted); white-space: nowrap; }
+  .w-battery.old .bt-foot { color: var(--w-amber); }

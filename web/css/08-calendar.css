@@ -1,0 +1,24 @@
+  /* ---------- widget: Calendar ---------- */
+  .tile .cal { display: flex; flex: 1; min-height: 0; gap: 14px; position: relative; }
+  .tile .cal-left { flex: none; min-width: 84px; }
+  .tile .cal-weekday { font-size: 14px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--w-amber); }
+  .tile .cal-num { font-size: 56px; font-weight: 800; letter-spacing: -.04em; line-height: 58px; margin-top: 2px; }
+  .tile .cal-month { font-size: 14px; color: var(--w-muted); margin-top: 4px; }
+  .tile .cal-list { flex: 1; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 5px; }
+  .tile .cal-row { display: grid; grid-template-columns: 58px 10px 1fr; align-items: center; column-gap: 10px; font-size: 16px; line-height: 22px; }
+  .tile .cal-when { color: var(--w-muted); white-space: nowrap; }
+  .tile .cal-when.soon { color: var(--w-amber); }
+  .tile .cal-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .cal-dot { width: 9px; height: 9px; border-radius: 5px; }
+  .tile .cal-dot.d0 { background: var(--w-blue); }
+  .tile .cal-dot.d1 { background: var(--w-purple); }
+  .tile .cal-dot.d2 { background: var(--w-amber); }
+  .tile .cal-dot.d3 { background: var(--w-green); }
+  .tile .cal-dot.d4 { background: var(--w-red); }
+  .tile .cal-head { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--w-muted); margin-top: 4px; }
+  .tile .cal-empty { font-size: 14px; color: var(--w-muted); line-height: 22px; }
+  .tile .cal-note { position: absolute; top: 0; right: 0; font-size: 12px; color: var(--w-amber); }
+  .tile.l .cal-num { font-size: 72px; line-height: 74px; }
+  #widgets.narrow .tile .cal-left { min-width: 64px; }
+  #widgets.narrow .tile .cal-num { font-size: 46px; line-height: 48px; }
+  #widgets.narrow .tile .cal-row { grid-template-columns: 52px 10px 1fr; font-size: 15px; }

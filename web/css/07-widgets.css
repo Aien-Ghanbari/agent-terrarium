@@ -1,0 +1,77 @@
+  /* ---------- widgets: the grid, the tiles, the strip ---------- */
+  #widgets, #strip, #widget-dots {
+    --w-text: #f1ece3; --w-muted: #a39d93; --w-grey: #8a857c;
+    --w-green: #6cc070; --w-amber: #f0b44c; --w-red: #e8736c;
+    --w-blue: #6fb6e8; --w-lblue: #9fd8ff; --w-purple: #a58ae6;
+    --w-tile: rgba(255, 255, 255, .07); --w-edge: rgba(255, 255, 255, .08);
+    color: var(--w-text);
+  }
+  /* the grid sits above the pets' strip, which takes the bottom 25% */
+  /* a container, so the cells can be squares sized from its width and height */
+  #widgets { position: absolute; z-index: 5; overflow: hidden; container-type: size; }
+  #widgets.wide {
+    --cols: 6; --rows: 3; --gap: 14px; --round: 24px; --pad: 14px 18px;
+    left: 24px; right: 24px; top: 24px; bottom: calc(25% + 26px);
+  }
+  #widgets.narrow {
+    --cols: 2; --rows: 3; --gap: 12px; --round: 22px; --pad: 14px;
+    left: 16px; right: 16px; top: max(60px, calc(env(safe-area-inset-top) + 16px)); bottom: calc(25% + 36px);
+  }
+  .wtrack { display: flex; height: 100%; transition: transform .35s ease; }
+  @media (prefers-reduced-motion: reduce) { .wtrack { transition: none; } }
+  .wpage {
+    flex: none; width: 100%; height: 100%; display: grid; gap: var(--gap);
+    /* every cell is a square, as on iOS: small is one cell, medium two side by
+       side, large two by two. The largest square that fits both ways; the grid
+       sits in the middle of whatever room is left. */
+    --cell: min(calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols)),
+                calc((100cqh - (var(--rows) - 1) * var(--gap)) / var(--rows)));
+    grid-template-columns: repeat(var(--cols), var(--cell));
+    grid-template-rows: repeat(var(--rows), var(--cell));
+    justify-content: center; align-content: center;
+  }
+  .tile {
+    position: relative; overflow: hidden; min-width: 0; min-height: 0;
+    padding: var(--pad); border-radius: var(--round);
+    background: var(--w-tile); border: 1px solid var(--w-edge);
+    display: flex; flex-direction: column;
+  }
+  .tile .lab { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--w-muted); }
+  #widgets.narrow .tile .lab { font-size: 11px; }
+  .tile .ph { margin-top: 6px; font-size: 14px; color: var(--w-muted); white-space: pre; }
+  #widget-dots {
+    position: absolute; z-index: 6; left: 50%; bottom: calc(25% + 9px); transform: translateX(-50%);
+    display: flex; align-items: center; justify-content: center; gap: 10px; height: 20px;
+  }
+  #widget-dots[hidden] { display: none; }
+  .widget-dot {
+    width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--w-muted); opacity: .48; cursor: pointer;
+  }
+  .widget-dot[aria-current="page"] { background: var(--w-text); opacity: 1; }
+
+  /* the pets' strip: a panel along the bottom 25% with a ground line; the pets
+     live in it and nowhere else. It takes touches (petting), the grid above it
+     keeps its own. The sizes are the design's: tablet, then phone. */
+  #strip {
+    --pet: 44px; --mini: 18px; --ground: 40px; --tag-max: 84px;
+    position: absolute; z-index: 1; overflow: hidden;
+    top: 75%; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+    bottom: max(24px, calc(env(safe-area-inset-bottom) + 8px));
+    border-radius: 26px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .07);
+  }
+  /* the close-up leaves the strip for this layer, over the widgets */
+  #over { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
+  #ground {
+    position: absolute; left: 0; right: 0; bottom: 0; height: var(--ground);
+    background: rgba(255, 255, 255, .04); border-top: 1px solid rgba(255, 255, 255, .07);
+  }
+  #strip .caption { font-size: 11px; line-height: 15px; padding: 3px 8px; border-radius: 9px; }
+  @media (min-width: 900px) {
+    #strip {
+      --pet: 64px; --mini: 26px; --ground: 44px; --tag-max: 120px;
+      left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom)); border-radius: 28px;
+    }
+    #strip .caption { font-size: 12px; line-height: 16px; padding: 3px 9px; border-radius: 10px; }
+  }

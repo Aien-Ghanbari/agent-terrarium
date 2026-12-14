@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<!-- the name a new home-screen app gets (people can change it when they add it);
+     the manifest (served by the Worker and by the Mac) gives Android the same -->
+<meta name="apple-mobile-web-app-title" content="Terrarium">
+<meta name="application-name" content="Terrarium">
+<meta name="theme-color" content="#000000">
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAByUlEQVR42u3asQ2AIBBAUTawtHVjB3AJncGFjAm1LmBDUER5yR/gwr3qQliXKF0WPIHgEByCQ3AIDsEhOASH4BAcEhyCQ3AIDsEhOASH4BAcgkOCQ3AIDsEhOASH4FC7OLp+UJ3BITgEh+AQHIJDcMABBxxwwAEHHHDAITgEh+AQHIJDcMABBxxwwAEHHHDAITgEh+AQHAmN25FTyR1kjvrctHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAEHHHDAAQcccMABBxxwwAGH3gkOwSE4BIfgEByCAw444IADDjjggAMOwSE4BEfxPvQTAA444IADDjjggAMOOOCAAw443DngEByCQ3AIDsEhOOCAAw444IADDjjgEByCQ3AIDrWBQ38NDsEhOASH4BAcgkNwCA7BITjua5/mzJpdRm3vBgcccMABBxxwwAEHHHDAAQcccMABh1xIBYcEh+AQHIJDcAgOwSE4BIfgkOAQHIJDcAgOwSE4BIfgEBxSPAHMPb4qCpxrQgAAAABJRU5ErkJggg==">
+<link rel="icon" sizes="192x192" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAB90lEQVR42u3asQmAMBBA0WxgaevGDuASOoMLiWCtrXWCJPEe/AHC3esuad8uKbtkBAJIAAkgASQBJIAEkACSABJAAkgASQAJIAEkgCSABJAAEkACSAJIAAkgASQBJIAEkACSvgY0jJP6CiABJIAAAggggAASQAJIAAEEEEACSAAJIIAAAkgACSABBBBAAAkgASSAAAIIIIAAEkACSAABBBBAAujdfNzlVdlQ4y8HCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAgggASSAAAIIIAEkgAQQQAABJIAEkAACCCCAAAJIAAkgARQKUL+fjQACCCCAAAIIIIAAAggggAACCCCAABJAAkgAAQQQQAJIAAkggAACSAAJIAEEEEAAAQSQABJAAAEEEEA1ASlmAAkgASSABJAEkAASQAJIAkgAKSCgc1nLs5725wkQQAABBBBAAAEEEEAAAQQQQAABBBBAAAHklCG3MAEkgCSABJAAEkASQAJIAAkgASQBJIAEkACSABJAAkgASQAJIAGkn/UA2N5bxEqq8TAAAAAASUVORK5CYII=">
+<link rel="icon" sizes="512x512" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAAAKvklEQVR42u3VQQ2AMBBFwTrgyBXHFYAJ0FBDDQnncsRASVmYZBTwy75U9hOAH0o+AYAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAIAA+AoAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAACAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIAAAAgCAAAAgAAAIAAACAIAAACAAAAgAAAIAgAAAIABdTPMC8AYCIACAAAiAAAACIAACAAiAAAgAIAACIACAAAiAAAACIAACAAiAAAgAIAACIACAAAiAAAACIAACAAiAAAAIgAAACIAAAAiAAAAIgAAACIAAAAiAAAAIgAAACIAAAAiAAAAIgAAACIAAAAiAAAACIAACAAiAAAgAIAACIACAAAiAAAACIAACAAiAAAgAIAACIACAAAiAAAACIAACAAiAAAgAIAACACAAAgAgAAIAIAACACAAAgAgAAIAIAACACAAAgAgAAIAIAACACAAAgAgAAIAIAACAAiAAAgAIAACIACAAAiAAAACIAACAAiAAAgAIAACIACAAAiAAAACIAACAAiAAAgAIAACIACAAAiAAAACIAAAAiAAAAIgAAACIAAAAiAAAAIgAAACIAAAAiAAAAIgAAACIAAAAiAAAAIgAAACIACAAAiAADwq1xaRA2FrARAAAXAUsLUACIAAOArYWgAEQAAcBWwtAAIgAI4CthYAARAAR0EAbC0AAiAAjoKtbS0AAiAAjoKtbS0AAuAoOAq2trUACICj4CjY2tYCIACOgqNga1sLgAA4Co6CrW0tAALgKDgKtra1AAiAo+Ao2NrWAiAAjoKjYGtbC4AAOAqOgq1tLQAC4Cg4Cra2tQAIgKPgKNja1gIgAI6Co2BrWwuAADgKjoKtbS0AAuAoOAq2trUACICj4CjYWgAEQAAcBUfB1gIgAALgKAiArQVAAATAUcDWAiAAAuAoYGsBEAABcBSwtQAIgAA4CthaAARAABwFbC0AAiAAjoIA2FoABEAAHAVb21oABEAAHAVb21oABMBRcBRsbWsBEABHwVGwta0FQAAcBUfB1rYWAAFwFBwFW9taAATAUXAUbG1rARAAR8FRsLWtBUAAHAVHwda2FgABcBQcBVvbWgAEwFFwFGxtawEQAEfBUbC1rQVAABwFR8HWthYAAXAUHAVb21oABMBRcBRsLQACIACOgqNgawEQAAFwFATA1gIgAALgKDjothYAARAARwFbC4AACICjgK0FQAAEwFHA1gIgAALgKGBrARAAAXAUBMDWAiAAAuAo2NrWAiAAAuAo2NrWAiAAjoKjYGtbC4AAOAqOgq1tLQAC4Cg4Cra2tQAIgKPgKNja1gIgAI6Co2BrWwuAADgKjoKtbS0AAuAoOAq2trUACICj4CjY2tYCIACOgqNga1sLgAA4Co6CrW0tAALgKDgKtra1AAiAo+Ao2NrWAiAAjoKjYGtbC4AAOAqOgq0FQAAEwFFwFGwtAAIgAI6CANhaAARAABwFbC0AAiAAjgK2FgABEABHAVsLgAAIgKOArQVAAATAUcDWAiAAAuAoCICtBUAABMBRsLWtBUAABMBRsLWtBUAAHAVHwda2FgABcBQcBVvbWgAEwFFwFGxtawEQAEfBUbC1rQVAABwFR8HWthYAAXAUHAVb21oABMBRcBRsbWsBEABHwVGwta0FQAAcBUfB1rYWAAFwFBwFW9taAATAUXAUbG1rARAAR8FRsLWtBUAAHAVHwdYCIAAC4Cg4CrYWAAEQAEdBAGwtAAIgAI6Cg25rARAAAXAUsLUACIAAOArYWgAEQAAcBWwtAAIgAI4CthYAARAAR0EAbC0AAiAAjoKtbS0AAiAAjoKtbS0AAuAoOAq2trUACICj4CjY2tYCIACOgqNga1sLgAA4Co6CrW0tAALgKDgKtra1AAiAo+Ao2NrWAiAAjoKjYGtbC4AAOAqOgq1tLQAC4Cg4Cra2tQAIgKPgKNja1gIgAI6Co2BrWwuAADgKjoKtbS0AAuAoOAq2trUACICj4CjYWgAEQAAcBUfB1gIgAALgKAiArQVAAATAUcDWAiAAAuAoYGsBEAABcBSwtQAIgAA4CthaAARAABwFAbC1AAiAADgKtra1AAiAADgKtra1AAiAADgKtra1AAiAo+Ao2NrWAiAAjoKjYGtbC4AAAAiAAAAIgAAACIAAAAiAAAAIgAAACIAAAAiAAAAIgAAACIAAAAiAAAACIAACAAiAAAgAIAACIACAAAiAAAACIAACAAiAAAgAIAACIACAAAiAAAACIAACAAiAAAgAIAACACAAAgAgAAIAIAACACAAAgAgAAIAIAACACAAAgAgAAIAIAACACAAAgAgAAIAIAACAAiAAAgAIAACIACAAAiAAAACIAACAAiAAAgAIAACIACAAAiAAAACIAACwC3XFpHhBEAABAABQAAEQAAQAARAAAQAAUAABEAAEAAEQAAEAAFAAARAABAABEAABEAABAABEAABEAABQAAEwJsTAAFAAAQAARAABEAAEAABQAAEAAEQAARAABAAAUAABAABEAAEQAAQAAFAAAQAARAABEAAEAABQAAEAAEQAARAABAAAUAABAABEAAEQAAABEAAAAEQAAEABEAABAAQAAEQAEAABEAAAAEQAAEABEAABAAQAAEQAEAABEAAAAEQAAEABEAABAAQAAEAEAABABAAAQAQAAEAEAABABAAAQAQAAEAEAABABAAAQAQAAEAEAABABAAAQAQAAEABEAABAAQAAEQAEAABEAAAAEQAAEABEAABAAQAAEQAEAABEAAAAEQAAEABEAABAAQAAEQAEAABMCzAwRAAAAEQAAABEAAAARAAAAEQAAABEAAAARAAAAEQAAABEAAAARAAAAEAIAvEAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAAAQBAAAAQAAAEAAABAEAAAjnWLShvFL+eX08AvELw6/n1BMArBL+eX08AvELw6/n1BMArBL+eX08AvELw6/n1BMArBL+eX08AvELw6/n1BMArBL+eAHiFXiH49QTAK/QKwa8nAF6hVwh+PQHwCr1C8OsJgFfoFYJfTwC8Qq8Q/HoC4BV6heDXEwCv0CsEv54AeIVeIfj1BMAr9AoRAL+eAHiFXiEC4NcTAK/QK8Sv59cTAK9QAPDr+fUEwCsUAPx6fj0B8AoFAL+eX08AvELw6/n1BMArBL+eX08AABAAAAQAAAEAQAAAEAAABABAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABABAAHwFAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAEAQAAAEAAABAAAAQBAAAAQAAAEAAABAEAAABAAAAQAgDEuZ06iAetpnQYAAAAASUVORK5CYII=">
+<link rel="manifest" id="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<title>Agent Terrarium</title>
+<style>
+<!-- build:css -->
+</style>
+</head>
+<body class="pixel">
+<div id="safe"></div>
+<div id="widgets"></div>
+<div id="strip"><div id="ground"></div><canvas id="sky"></canvas><div id="babies"></div></div>
+
+<div id="over"></div>
+
+<section class="page" id="p-settings"><div class="wrap" id="settings-root"></div></section>
+
+<div id="dots"><i></i><i></i></div>
+
+<template id="tpl">
+<div class="walker"><div class="pet">
+  <div class="bubble">!</div>
+  <div class="heart">♥</div>
+  <svg viewBox="-1 -3 18 15" aria-label="Your coding agent">
+    <g class="baby">
+      <!-- legs, arms and body: the chosen character, see KINDS -->
+      <g class="art"></g>
+      <!-- scarf for cold days -->
+      <g class="acc scarf">
+        <rect x="1.7" y="6.4" width="12.6" height="1" fill="#c94a4a"/>
+        <rect x="2.6" y="6.4" width=".6" height="1" fill="#a83a3a"/>
+        <rect x="4.2" y="6.4" width=".6" height="1" fill="#a83a3a"/>
+        <rect x="5.8" y="6.4" width=".6" height="1" fill="#a83a3a"/>
+        <rect x="7.4" y="6.4" width=".6" height="1" fill="#a83a3a"/>
+        <rect x="9" y="6.4" width=".6" height="1" fill="#a83a3a"/>
+        <rect x="10.6" y="6.4" width=".6" height="1" fill="#a83a3a"/>
+        <rect x="12.2" y="6.4" width=".6" height="1" fill="#a83a3a"/>
+        <rect x="13.4" y="6.4" width="1.5" height="2.1" fill="#c94a4a"/>
+        <rect x="13.4" y="7.4" width="1.5" height=".3" fill="#e8e4dc"/>
+        <rect x="13.4" y="7.95" width="1.5" height=".3" fill="#e8e4dc"/>
+        <rect x="13.45" y="8.5" width=".35" height=".45" fill="#e8e4dc"/>
+        <rect x="13.98" y="8.5" width=".35" height=".45" fill="#e8e4dc"/>
+        <rect x="14.5" y="8.5" width=".35" height=".45" fill="#e8e4dc"/>
+      </g>
+      <!-- eyes -->
+      <g class="gaze"><g class="eyes">
+        <g class="eyeL">
+          <rect class="eye" x="5" y="3" width="1" height="2"/>
+          <rect class="shine" x="5.15" y="3.2" width=".35" height=".35"/>
+          <g class="star"><rect x="4.4" y="3.6" width="2.2" height=".8"/><rect x="5.1" y="2.9" width=".8" height="2.2"/></g>
+        </g>
+        <g class="eyeR">
+          <rect class="eye" x="10" y="3" width="1" height="2"/>
+          <rect class="shine" x="10.15" y="3.2" width=".35" height=".35"/>
+          <g class="star"><rect x="9.4" y="3.6" width="2.2" height=".8"/><rect x="10.1" y="2.9" width=".8" height="2.2"/></g>
+        </g>
+      </g></g>
+      <g class="brows" fill="#000">
+        <rect class="brL" x="4.4" y="2" width="2.2" height=".4"/>
+        <rect class="brR" x="9.4" y="2" width="2.2" height=".4"/>
+      </g>
+      <g class="smile" fill="#000">
+        <rect x="6.9" y="5.4" width=".4" height=".4"/><rect x="7.3" y="5.8" width="1.4" height=".4"/><rect x="8.7" y="5.4" width=".4" height=".4"/>
+      </g>
+      <g class="mouth" fill="#000">
+        <rect x="6.9" y="6" width=".4" height=".4"/><rect x="7.3" y="5.6" width="1.4" height=".4"/><rect x="8.7" y="6" width=".4" height=".4"/>
+      </g>
+      <g class="tongue"><rect x="7.2" y="5.4" width="1.8" height=".4" fill="#000"/><rect x="8.1" y="5.8" width=".9" height=".6" fill="#e98a8a"/></g>
+      <g class="puffs"><rect x="5.6" y="5.8" width=".7" height=".5"/><rect x="5.6" y="5.6" width=".5" height=".5"/></g>
+      <!-- sunglasses at weekends -->
+      <g class="acc sun">
+        <rect x="4.2" y="2.7" width="2.6" height="1.7" fill="#111"/>
+        <rect x="9.2" y="2.7" width="2.6" height="1.7" fill="#111"/>
+        <rect x="6.8" y="3.1" width="2.4" height=".4" fill="#111"/>
+        <rect x="4.5" y="2.95" width=".7" height=".3" fill="#fff" opacity=".5"/>
+        <rect x="9.5" y="2.95" width=".7" height=".3" fill="#fff" opacity=".5"/>
+      </g>
+      <!-- hats: hard hat for Bash, nightcap at night, party hat on the birthday -->
+      <g class="hat hardhat">
+        <rect x="4" y="-1.4" width="8" height="2.2" fill="#f2c14e"/>
+        <rect x="7.5" y="-1.9" width="1" height=".6" fill="#f2c14e"/>
+        <rect x="2.6" y=".4" width="10.8" height=".8" fill="#c9962a"/>
+      </g>
+      <g class="hat nightcap">
+        <rect x="3.4" y="-1" width="8.6" height="1.3" fill="#5b6cc2"/>
+        <rect x="6" y="-1.9" width="5.8" height="1" fill="#5b6cc2"/>
+        <rect x="10" y="-2.6" width="3" height=".8" fill="#5b6cc2"/>
+        <rect x="12.6" y="-2.6" width="1" height="1.5" fill="#5b6cc2"/>
+        <rect x="12.5" y="-1.3" width="1.2" height="1.2" fill="#e8e4dc"/>
+        <rect x="2.4" y=".2" width="11.2" height=".9" fill="#e8e4dc"/>
+      </g>
+      <g class="hat party">
+        <rect x="5.5" y="-.2" width="5" height="1.2" fill="#6fbf73"/>
+        <rect x="6.3" y="-1.2" width="3.4" height="1" fill="#e0604f"/>
+        <rect x="7.1" y="-2.1" width="1.8" height=".9" fill="#7fb6e8"/>
+        <rect x="7.6" y="-2.8" width=".8" height=".7" fill="#f2c14e"/>
+      </g>
+      <!-- what he holds -->
+      <g class="prop p-read">
+        <rect x="15" y="2.4" width=".7" height="2.2" fill="#8a6440"/>
+        <rect x="13.9" y="-.4" width="2.9" height="2.9" fill="rgba(170,210,255,.3)" stroke="#cfd8e3" stroke-width=".45"/>
+      </g>
+      <g class="prop p-edit">
+        <rect x="15.6" y=".1" width=".9" height=".5" fill="#e98a8a"/>
+        <rect x="15.6" y=".6" width=".9" height="3.6" fill="#f2c14e"/>
+        <rect x="15.6" y="4.2" width=".9" height=".6" fill="#e8d2a8"/>
+        <rect x="15.85" y="4.8" width=".4" height=".4" fill="#333"/>
+      </g>
+      <g class="prop p-web">
+        <circle cx="15.8" cy="2.2" r="1.5" fill="#4a90d9"/>
+        <rect x="14.9" y="1.4" width="1" height=".8" fill="#6fbf73"/>
+        <rect x="15.9" y="2.5" width=".9" height=".7" fill="#6fbf73"/>
+      </g>
+      <g class="prop p-umbrella">
+        <rect x="14.6" y="-.6" width=".5" height="5.2" fill="#cfcac2"/>
+        <rect x="9.6" y="-1.6" width="10" height="1" fill="#7f6fd0"/>
+        <rect x="11" y="-2.4" width="7.2" height=".8" fill="#7f6fd0"/>
+        <rect x="14.6" y="-3" width=".5" height=".6" fill="#cfcac2"/>
+      </g>
+      <rect class="sweat" x="13" y="1.5" width=".7" height="1"/>
+    </g>
+    <g class="zzz">
+      <text x="13" y="0">z</text>
+      <text x="14.5" y="-1">z</text>
+    </g>
+  </svg>
+  <div class="caption"></div>
+</div></div>
+</template>
+
+<script>
+<!-- build:js -->
+</script>
+</body>
+</html>

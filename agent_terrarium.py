@@ -13,6 +13,9 @@ Commands:
   run               what launchd runs: pushes to the Worker if one is set,
                     otherwise serves the page on the local network
   serve             serves the page on the local network
+  preview [port]    tries this copy's page on the local network (port 8766)
+                    beside the installed one: reads the same data, pushes
+                    nothing to the Worker and installs nothing
   usage             reads the usage the Claude app has cached, once now
   set-worker <url>  sends updates to the Cloudflare push Worker at <url>
   set-access <team-domain> <aud>
@@ -20,6 +23,15 @@ Commands:
   set-weather <place> [<latitude> <longitude>]
                     shows that place's weather (off until set); without
                     coordinates it looks the place up by name
+  set-github on|off shows your open pull requests and their checks, read
+                    with the GitHub CLI (off until set)
+  set-nowplaying on|off
+                    shows what is playing in Music or Spotify (off until set)
+  set-calendar <url>  shows your calendar from its secret iCal address (off
+                    until set; off takes it away). The address stays on this Mac.
+  set-calendar-countdown <words>
+                    Coming up shows only all-day events whose title starts with
+                    one of these words (all: every all-day event)
   install           adds the status line, hooks and launchd job
   uninstall         takes them all out again
   url               prints the address to open on the phone
@@ -28,17 +40,25 @@ Commands:
                     mon-fri, sun-thu or mon,wed,fri (all: every day)
   set-character <file or https link>
                     loads your own character (none takes it away)
+  add-widget <folder>
+                    adds and checks one of your own widgets
+  remove-widget <id>
+                    removes one of your own widgets
+  widgets           lists your own widgets
 """
 
 import base64
-import ctypes
 import fcntl
+import hashlib
 import hmac
 import json
+import math
 import os
 import secrets
 import shlex
 import re
+import signal
+import select
 import shutil
 import socket
 import struct
@@ -47,7 +67,7 @@ import sys
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, quote, urlparse, urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
@@ -83,19 +103,24 @@ TOOL_HOLD = 30
 TOOL_SHOWN = 90
 # The page shows at most this many chats.
 CHATS_SHOWN = 6
+# Chats that ended in this many hours are listed as recently done, at most RECENT_SHOWN.
+RECENT_HOURS = 12
+RECENT_SHOWN = 3
 # A gap this long ends a stretch of use (for the break knock).
 BREAK_GAP = 15 * 60
 # Usage history: one point per 10 minutes, for 7 days.
 HISTORY_STEP = 10 * 60
 HISTORY_KEEP = 7 * 86400
-# Weather from Open-Meteo (no key, no phone location), for the place set
-# with `set-weather`. Nothing is asked until a place is set.
-WEATHER_URL = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s"
-               "&current=temperature_2m,weather_code,is_day&timezone=auto")
-WEATHER_EVERY = 30 * 60
 # Finding a place by name, once, when `set-weather` is given no coordinates.
 PLACE_URL = "https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name=%s"
 CONFIG_FILE = os.path.join(DATA_DIR, "config.json")
+SETTINGS_BODY_MAX = 8192
+PLACE_QUERY_MAX = 100
+WIDGET_MAX_OUTPUT = 16 * 1024
+WIDGET_TIMEOUT = 10
+WIDGET_TONES = {"green", "amber", "red", "blue", "purple", "grey"}
+WIDGET_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
+WIDGET_TEMPLATES = {"stat", "gauge", "list", "text"}
 
 
 # ---------- the state file ----------
@@ -106,7 +131,7 @@ def empty_state():
 
 def read_state():
     try:
-        with open(STATE_FILE) as f:
+        with open(os.path.join(DATA_DIR, "state.json")) as f:
             return json.load(f)
     except (OSError, ValueError):
         return empty_state()
@@ -116,27 +141,28 @@ def change_state(change):
     """Read the state, let `change` edit it, and save it, all under a lock
     (several hooks can run at the same time)."""
     os.makedirs(DATA_DIR, exist_ok=True)
-    with open(LOCK_FILE, "w") as lock:
+    with open(os.path.join(DATA_DIR, "state.lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         state = read_state()
         change(state)
         state["updated"] = time.time()
-        tmp = STATE_FILE + ".tmp"
+        tmp = os.path.join(DATA_DIR, "state.json.tmp")
         with open(tmp, "w") as f:
             json.dump(state, f)
-        os.replace(tmp, STATE_FILE)
+        os.replace(tmp, os.path.join(DATA_DIR, "state.json"))
 
 
 def log(text):
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
-        with open(LOG_FILE, "a") as f:
+        log_file = os.path.join(DATA_DIR, "log.txt")
+        with open(log_file, "a") as f:
             f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + text + "\n")
         # keep the log small
-        if os.path.getsize(LOG_FILE) > 200_000:
-            with open(LOG_FILE) as f:
+        if os.path.getsize(log_file) > 200_000:
+            with open(log_file) as f:
                 lines = f.readlines()[-500:]
-            with open(LOG_FILE, "w") as f:
+            with open(log_file, "w") as f:
                 f.writelines(lines)
     except OSError:
         pass
@@ -221,14 +247,6 @@ def free_color(sessions, now):
     return c
 
 
-def count_today(state, i):
-    day = time.strftime("%Y-%m-%d")
-    days = state.setdefault("days", {})
-    days.setdefault(day, [0, 0, 0])[i] += 1
-    for old in sorted(days)[:-14]:
-        del days[old]
-
-
 def claude_pid():
     """The Claude Code process that ran this hook: walk up from our parent
     until a process named claude (a shell may sit in between)."""
@@ -261,6 +279,47 @@ def chat_closed(s):
     return False
 
 
+def keep_recent(state, s, now):
+    """A chat that just ended is kept for the page's list of recently done chats."""
+    ended = s.get("ended") or {}
+    if not ended.get("t"):
+        return  # it never finished a turn, so nothing was done
+    try:
+        title = chat_title(s)
+    except Exception:
+        title = ""
+    keep = [r for r in state.get("recent") or [] if now - r.get("t", 0) < RECENT_HOURS * 3600]
+    keep.append({"title": title, "project": s.get("project", ""), "c": s.get("c", 0),
+                 "t": int(ended["t"]), "ran": ended.get("ran")})
+    state["recent"] = keep[-10:]
+
+
+def recent_chats(state, now, closed=()):
+    """The last RECENT_SHOWN chats that ended in the past RECENT_HOURS hours, newest
+    first: [{"title", "project", "c", "t" (when it ended), "ran" (seconds it ran)}].
+    They come from the chats kept when SessionEnd was seen, plus `closed`, chats
+    whose end was never seen (their process died). Pure: no files are read."""
+    out = []
+    for r in list(state.get("recent") or []) + list(closed):
+        t = r.get("t") or 0
+        if not t or now - t >= RECENT_HOURS * 3600 or t > now + 60:
+            continue
+        ran = r.get("ran")
+        out.append({"title": str(r.get("title") or "")[:60], "project": str(r.get("project") or "")[:24],
+                    "c": int(r.get("c") or 0), "t": int(t),
+                    "ran": int(ran) if isinstance(ran, (int, float)) and ran >= 0 else None})
+    out.sort(key=lambda r: -r["t"])
+    return out[:RECENT_SHOWN]
+
+
+def mood_counts(moods):
+    """Open chats by mood (only the moods that occur), for the page's +N more."""
+    counts = {}
+    for m in moods:
+        counts[m] = counts.get(m, 0) + 1
+    return counts
+
+
 def cmd_hook(what):
     data = read_stdin_json()
     sid = data.get("session_id") or "unknown"
@@ -270,7 +329,9 @@ def cmd_hook(what):
     def change(state):
         sessions = state["sessions"]
         if what == "end":
-            sessions.pop(sid, None)
+            gone = sessions.pop(sid, None)
+            if gone:
+                keep_recent(state, gone, now)
             return
         s = sessions.get(sid)
         if not s or now - s.get("t", 0) > SESSION_TIMEOUT:
@@ -296,19 +357,17 @@ def cmd_hook(what):
 
         if what in ("done", "failed"):
             since = s.get("since")
-            s["ended"] = {"name": what, "t": now, "long": bool(since and now - since > LONG_TASK)}
+            s["ended"] = {"name": what, "t": now, "long": bool(since and now - since > LONG_TASK),
+                          "ran": int(now - since) if since else None}
             s["state"] = "idle"
             s["since"] = None
             # helpers sent to the background keep running after the turn ends,
             # so they stay until their own SubagentStop
             state["last_event"] = {"name": what, "t": now}
-            if what == "done":
-                count_today(state, 2)
         elif what == "working":
             if s.get("state") != "working" or not s.get("since"):
                 s["since"] = now
             s["state"] = "working"
-            count_today(state, 0)
         elif what == "tool":
             # A tool ran, so any question was answered and Claude is working.
             s["state"] = "working"
@@ -322,7 +381,6 @@ def cmd_hook(what):
                 s["tool"] = kind
                 s["tool_since"] = now
             s["tool_t"] = now
-            count_today(state, 1)
         elif what == "agent_start":
             # A helper that is sent a follow-up starts again with the same id,
             # and its old finished note is still in the chat log. Remember how
@@ -461,7 +519,8 @@ def chat_mood(s, now):
 def read_config():
     try:
         with open(CONFIG_FILE) as f:
-            return json.load(f)
+            config = json.load(f)
+            return config if isinstance(config, dict) else {}
     except (OSError, ValueError):
         return {}
 
@@ -494,18 +553,6 @@ def clean_character(c):
         if c.get(flag) is True:
             out[flag] = True
     return out
-
-
-def streak(days):
-    """Days in a row with at least one prompt, up to today (or yesterday)."""
-    n = 0
-    t = time.time()
-    if not (days.get(time.strftime("%Y-%m-%d", time.localtime(t))) or [0])[0]:
-        t -= 86400
-    while (days.get(time.strftime("%Y-%m-%d", time.localtime(t))) or [0])[0]:
-        n += 1
-        t -= 86400
-    return n
 
 
 # chat log path -> (bytes already read, latest title)
@@ -545,7 +592,12 @@ def view():
     now = time.time()
     moods = []
     chats = []
+    lost = []  # chats gone without a SessionEnd, for the recently done list
     for s in state.get("sessions", {}).values():
+        gone = now - s.get("t", 0) > SESSION_TIMEOUT or chat_closed(s)
+        if gone and (s.get("ended") or {}).get("t") and now - s["ended"]["t"] < RECENT_HOURS * 3600:
+            lost.append({"title": chat_title(s), "project": s.get("project", ""), "c": s.get("c", 0),
+                         "t": s["ended"]["t"], "ran": s["ended"].get("ran")})
         if now - s.get("t", 0) > SESSION_TIMEOUT:
             continue
         if "c" not in s:
@@ -574,6 +626,7 @@ def view():
     # dropped for an old sleeping one; then colour order, so pets keep places.
     rank = {"needs": 0, "working": 1, "done": 2, "failed": 2}
     chats.sort(key=lambda x: (rank.get(x["mood"], 3), -x["t"]))
+    counts = mood_counts(moods)  # every open chat, not only the ones sent
     chats = chats[:CHATS_SHOWN]
     for x in chats:
         del x["t"]
@@ -604,14 +657,21 @@ def view():
         if w and w.get("resets") and w["resets"] < now:
             usage[name] = {"pct": 0, "resets": None}
 
-    days = state.get("days") or {}
-    week = []
-    for i in range(6, -1, -1):
-        day = time.strftime("%Y-%m-%d", time.localtime(now - i * 86400))
-        week.append([day[5:]] + (days.get(day) or [0, 0, 0]))
+    cfg = read_config()
+
     weather = state.get("weather")
     if weather and now - weather.get("t", 0) > 3 * 3600:
         weather = None
+
+    air = state.get("air")
+    if not cfg.get("weather") or (air and now - air.get("t", 0) > 3 * 3600):
+        air = None
+
+    calendar = state.get("calendar")
+    if calendar and now - calendar.get("t", 0) > 12 * 3600:
+        calendar = None
+    if not cfg.get("calendar"):
+        calendar = None
 
     mac = state.get("mac")
     if mac and now - mac.get("t", 0) < 60:
@@ -621,12 +681,71 @@ def view():
     else:
         mac = None
 
-    return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac,
-            "chats": chats, "week": week, "streak": streak(days),
-            "history": state.get("history", []), "weather": weather,
-            "active": state.get("active"), "birthday": read_config().get("birthday"),
-            "workdays": read_config().get("workdays"),
-            "character": read_character()}
+    battery = state.get("battery")
+    if battery and now - battery.get("t", 0) > 10 * 60:
+        battery = None  # an old reading is worse than none
+
+    disk = state.get("disk")
+    if disk and now - disk.get("t", 0) > 30 * 60:
+        disk = None
+
+    nowplaying = state.get("nowplaying")
+    if not cfg.get("nowplaying") or (nowplaying and now - nowplaying.get("t", 0) > 60):
+        nowplaying = None
+
+    own_widgets = {}
+    values = state.get("widgets") or {}
+    for config, _ in widget_configs():
+        own_widgets[config["id"]] = {
+            "name": config["name"], "template": config["template"],
+            "sizes": config["sizes"], "data": values.get(config["id"]),
+        }
+
+    return {"mood": mood, "sessions": busy, "usage": usage, "now": now, "mac": mac, "battery": battery,
+            "air": air, "nowplaying": nowplaying, "disk": disk,
+            "chats": chats, "agents": {"recent": recent_chats(state, now, lost), "counts": counts},
+            "history": state.get("history", []), "weather": weather, "calendar": calendar,
+            "widgets": own_widgets,
+            "active": state.get("active"), "birthday": cfg.get("birthday"),
+            "workdays": cfg.get("workdays"),
+            "character": read_character(), "prs": github_prs(state, now),
+            "config": config_view()}
+
+
+def github_prs(state, now):
+    """The pull requests for the page: only while GitHub is on and the read is fresh."""
+    prs = state.get("prs")
+    if read_config().get("github") and prs and now - prs.get("t", 0) < 30 * 60:
+        return prs
+    return None
+
+
+def github_config():
+    """What the page's settings show about GitHub: on or off, and why it is hidden."""
+    from sources import prs
+    on = bool(read_config().get("github"))
+    return {"on": on, "reason": prs.reason() if on else None}
+
+
+def config_view():
+    """The Mac's settings the page may see. The calendar address never goes out:
+    only whether it is connected, when it was last read and the last error."""
+    import sources.calendar as cal
+    config = read_config()
+    connected = bool((config.get("calendar") or {}).get("url"))
+    weather = config.get("weather")
+    if not isinstance(weather, dict):
+        weather = None
+    return {
+        "place": {"name": weather.get("name")} if weather else None,
+        "calendar": {"connected": connected, "read": cal.STATUS["read"] if connected else None,
+                     "error": cal.STATUS["error"] if connected else None},
+        "calendar_countdown": config.get("calendar_countdown", []),
+        "github": github_config(),
+        "nowplaying": {"on": bool(config.get("nowplaying"))},
+        "workdays": config.get("workdays"),
+        "birthday": config.get("birthday"),
+    }
 
 
 # ---------- web server ----------
@@ -653,10 +772,33 @@ def page_icon(size):
     return base64.b64decode(m.group(1)) if m else None
 
 
+def page_csp(page, connect=""):
+    """The Content Security Policy for the page: only its own inline script (by
+    hash) runs, styles are inline only, and nothing loads from anywhere else."""
+    hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode()
+                      for s in re.findall(r"<script>(.*?)</script>", page, re.S))
+    return ("default-src 'none'; script-src %s; style-src 'unsafe-inline'; img-src 'self' data:; "
+            "connect-src 'self'%s; manifest-src 'self'; base-uri 'none'; form-action 'none'; "
+            "frame-ancestors 'none'" % (hashes, connect))
+
+
+SAFE_HEADERS = (("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"))
+
+
 class Handler(BaseHTTPRequestHandler):
     def key_ok(self, query):
         given = (query.get("key") or [""])[0]
-        return hmac.compare_digest(given, self.server.key)
+        return hmac.compare_digest(given.encode("utf-8"), self.server.key.encode("utf-8"))
+
+    def same_origin(self):
+        site = self.headers.get("Sec-Fetch-Site")
+        if site and site != "same-origin":
+            return False
+        origin = self.headers.get("Origin")
+        if origin:
+            expected = "http://" + self.headers.get("Host", "")
+            return hmac.compare_digest(origin.encode("utf-8"), expected.encode("utf-8"))
+        return site == "same-origin"
 
     def do_GET(self):
         url = urlparse(self.path)
@@ -665,7 +807,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         if url.path == "/":
-            self.send_file(os.path.join(HERE, "index.html"), "text/html; charset=utf-8")
+            with open(os.path.join(HERE, "index.html"), encoding="utf-8") as f:
+                page = f.read()
+            self.send_bytes(page.encode("utf-8"), "text/html; charset=utf-8",
+                            (("Content-Security-Policy", page_csp(page)),))
         elif url.path == "/state":
             self.send_json(view())
         elif url.path == "/manifest.webmanifest":
@@ -674,17 +819,71 @@ class Handler(BaseHTTPRequestHandler):
             self.send_bytes(page_icon(url.path[6:9]), "image/png")
         elif url.path == "/events":
             self.send_events()
+        elif url.path == "/place":
+            if not self.same_origin():
+                self.send_error(403)
+                return
+            name = (query.get("q") or [""])[0]
+            if not isinstance(name, str) or not name.strip() or len(name) > PLACE_QUERY_MAX:
+                self.send_error(400)
+                return
+            try:
+                found = find_place(name)
+            except Exception:
+                self.send_error(502)
+                return
+            self.send_json([{
+                "name": p.get("name", ""),
+                "admin1": p.get("admin1", ""),
+                "country": p.get("country", ""),
+                "latitude": p.get("latitude"),
+                "longitude": p.get("longitude"),
+            } for p in found[:5]])
         else:
             self.send_error(404)
 
-    def send_file(self, path, kind):
-        with open(path, "rb") as f:
-            self.send_bytes(f.read(), kind)
+    def do_POST(self):
+        url = urlparse(self.path)
+        query = parse_qs(url.query)
+        if not self.key_ok(query):
+            self.send_error(404)
+            return
+        if url.path != "/settings":
+            self.send_error(404)
+            return
+        if not self.same_origin():
+            self.send_error(403)
+            return
+        if self.headers.get_content_type() != "application/json":
+            self.send_error(415)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            self.send_error(411)
+            return
+        if length < 0:
+            self.send_error(400)
+            return
+        if length > SETTINGS_BODY_MAX:
+            self.send_error(413)
+            return
+        try:
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict) or set(payload) != {"key", "value"}:
+                raise ValueError("invalid setting")
+            apply_setting(payload["key"], payload["value"])
+        except (ValueError, TypeError):
+            self.send_error(400)
+            return
+        self.send_json({"ok": True})
 
-    def send_bytes(self, body, kind):
+    def send_bytes(self, body, kind, extra=()):
         self.send_response(200)
         self.send_header("Content-Type", kind)
         self.send_header("Cache-Control", "no-store")
+        for name, value in SAFE_HEADERS + tuple(extra):
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -717,18 +916,32 @@ class Handler(BaseHTTPRequestHandler):
         pass  # no access log
 
 
-def cmd_serve():
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+def cmd_serve(port=PORT):
+    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     server.daemon_threads = True
     server.key = read_key()
-    log("server started on port %d" % PORT)
+    log("server started on port %d" % port)
     server.serve_forever()
+
+
+def cmd_preview(port=8766):
+    """This copy's page beside the installed one, for trying a branch before it
+    is installed. Chats and usage come from the installed copy's hooks, through
+    the same state file; this copy only adds its own sources' readings."""
+    import threading
+    for name in SOURCES:
+        threading.Thread(target=source_loop, args=(name,), daemon=True).start()
+    threading.Thread(target=own_widgets_loop, daemon=True).start()
+    print("Preview on Wi-Fi:  http://%s:%d/?key=%s" % (local_ip(), port, read_key()))
+    print("Ctrl-C stops it.")
+    cmd_serve(port)
 
 
 # ---------- pushing to the Cloudflare Worker ----------
 
-# Send at least this often, so the page knows the Mac is still there.
-HEARTBEAT = 60
+# Send at least this often, so the page knows the Mac is still there and
+# settings queued in the Durable Object reach the Mac promptly.
+HEARTBEAT = 15
 
 
 def read_worker():
@@ -739,16 +952,18 @@ def read_worker():
         return None
 
 
-def push(worker, data):
+def push(worker, data, settings_ack=()):
+    body = dict(data)
+    body["_settings_ack"] = list(settings_ack)
     req = urllib.request.Request(
         worker["url"].rstrip("/") + "/push",
-        data=json.dumps(data).encode(),
+        data=json.dumps(body).encode(),
         headers={"Authorization": "Bearer " + worker["token"], "Content-Type": "application/json",
                  "User-Agent": "agent-terrarium"},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=10) as res:
-        res.read()
+        return json.loads(res.read() or b"{}")
 
 
 def cmd_push_loop(worker):
@@ -756,12 +971,22 @@ def cmd_push_loop(worker):
     last_sent = None
     last_time = 0
     last_error = 0
+    settings_ack = []
     while True:
         data = view()
         data_no_time = dict(data, now=0)
         if data_no_time != last_sent or time.time() - last_time > HEARTBEAT:
             try:
-                push(worker, data)
+                answer = push(worker, data, settings_ack)
+                settings_ack = []
+                for setting in answer.get("settings", []):
+                    if not isinstance(setting, dict) or not isinstance(setting.get("id"), str):
+                        continue
+                    try:
+                        apply_setting(setting.get("key"), setting.get("value"))
+                    except (TypeError, ValueError):
+                        log("queued setting refused: %s" % str(setting.get("key"))[:40])
+                    settings_ack.append(setting["id"])
                 last_sent = data_no_time
                 last_time = time.time()
             except Exception as e:
@@ -884,139 +1109,328 @@ def app_usage_loop():
         time.sleep(APP_USAGE_EVERY)
 
 
-def weather_loop():
-    """The set place's weather every 30 minutes. Only the Mac asks, with fixed coordinates."""
+# ---------- sources: what the Mac reads for the page ----------
+# Each module in sources/ has EVERY (seconds between reads) and read(config),
+# which returns a dict, or None when there is nothing to show. Its result is
+# saved in the state under the module's name ("weather", "mac"). A source may
+# also have start() (called once first), START_AFTER (seconds to wait before
+# the first read), WHEN_EMPTY (seconds to wait after None) and WHEN_FAILED
+# (seconds to wait after an error); both default to EVERY.
+
+SOURCES = ("weather", "mac", "battery", "calendar", "prs", "air", "nowplaying", "disk")
+
+
+def source_step(name, mod):
+    """One read of one source. Returns how many seconds to wait before the next."""
+    try:
+        result = mod.read(read_config())
+        if result is None:
+            return getattr(mod, "WHEN_EMPTY", mod.EVERY)
+
+        def change(state):
+            state[name] = result
+        change_state(change)
+        return mod.EVERY
+    except Exception as e:
+        log("%s failed: %s" % (name, e))
+        return getattr(mod, "WHEN_FAILED", mod.EVERY)
+
+
+def source_loop(name):
+    import importlib
+    mod = importlib.import_module("sources." + name)
+    if hasattr(mod, "start"):
+        mod.start()
+    time.sleep(getattr(mod, "START_AFTER", 0))
     while True:
-        place = read_config().get("weather")
-        if not place:
-            time.sleep(60)  # not set: check again later, in case it is
+        time.sleep(source_step(name, mod))
+
+
+# ---------- your own widgets ----------
+
+class WidgetError(ValueError):
+    pass
+
+
+def widget_dir():
+    return os.path.join(DATA_DIR, "widgets")
+
+
+def validate_widget_config(raw):
+    if not isinstance(raw, dict):
+        raise WidgetError("widget.json must be an object")
+    wid = raw.get("id")
+    if not isinstance(wid, str) or not WIDGET_ID.fullmatch(wid):
+        raise WidgetError("id must use lowercase letters, numbers, - or _")
+    name = raw.get("name")
+    if not isinstance(name, str) or not name.strip() or len(name) > 80:
+        raise WidgetError("name must be 1 to 80 characters")
+    template = raw.get("template")
+    if not isinstance(template, str) or template not in WIDGET_TEMPLATES:
+        raise WidgetError("template must be stat, gauge, list or text")
+    sizes = raw.get("sizes")
+    if (not isinstance(sizes, list) or not sizes or
+            any(size not in ("s", "m", "l") for size in sizes) or len(set(sizes)) != len(sizes)):
+        raise WidgetError("sizes must be a non-empty list of unique s, m or l values")
+    every = raw.get("every")
+    if isinstance(every, bool) or not isinstance(every, int) or every < 30:
+        raise WidgetError("every must be at least 30 seconds")
+    command = raw.get("command")
+    if (not isinstance(command, list) or not command or
+            any(not isinstance(arg, str) or not arg or len(arg) > 4096 for arg in command)):
+        raise WidgetError("command must be a list of non-empty argument strings")
+    if sum(len(arg) for arg in command) > 8192:
+        raise WidgetError("command is too long")
+    return {"id": wid, "name": name, "template": raw["template"], "sizes": sizes[:],
+            "every": every, "command": command[:]}
+
+
+def read_widget_config(folder):
+    path = os.path.join(folder, "widget.json")
+    try:
+        if os.path.getsize(path) > WIDGET_MAX_OUTPUT:
+            raise WidgetError("widget.json is too large")
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except WidgetError:
+        raise
+    except (OSError, UnicodeError, ValueError):
+        raise WidgetError("widget.json is missing or invalid JSON")
+    config = validate_widget_config(raw)
+    if os.path.basename(os.path.abspath(folder)) != config["id"]:
+        raise WidgetError("folder name must match widget id")
+    return config
+
+
+def widget_configs(log_invalid=False):
+    folder = widget_dir()
+    try:
+        entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
+    except OSError:
+        return []
+    configs = []
+    for entry in entries:
+        if not entry.is_dir(follow_symlinks=False):
             continue
         try:
-            url = WEATHER_URL % (float(place["lat"]), float(place["lon"]))
-            req = urllib.request.Request(url, headers={"User-Agent": "agent-terrarium"})
-            with urllib.request.urlopen(req, timeout=15) as res:
-                cur = json.loads(res.read())["current"]
-            weather = {"temp": cur["temperature_2m"], "code": cur["weather_code"],
-                       "day": cur["is_day"], "place": place["name"], "t": time.time()}
-
-            def change(state):
-                state["weather"] = weather
-            change_state(change)
-            time.sleep(WEATHER_EVERY)
-        except Exception as e:
-            log("weather failed: %s" % e)
-            time.sleep(5 * 60)
+            configs.append((read_widget_config(entry.path), entry.path))
+        except WidgetError as e:
+            if log_invalid:
+                log("own widget %s: %s" % (entry.name, e))
+    return configs
 
 
-# ---------- the Mac's CPU, GPU and heat ----------
-# All three come from macOS without admin rights: CPU time from the kernel's
-# counters, GPU use from the graphics driver (ioreg), and the heat level that
-# macOS itself uses to slow things down (0 normal, 1 warm, 2 hot, 3+ very hot).
-
-MAC_EVERY = 15  # seconds
-
-
-def cpu_ticks(libc, host):
-    ticks = (ctypes.c_uint * 4)()   # user, system, idle, nice
-    count = ctypes.c_uint(4)
-    libc.host_statistics(host, 3, ticks, ctypes.byref(count))   # 3 = CPU load
-    return list(ticks)
+def _widget_text(source, key, result, required=False, limit=None):
+    if key not in source:
+        if required:
+            raise WidgetError("missing " + key)
+        return
+    value = source[key]
+    if not isinstance(value, str) or (limit is not None and len(value) > limit):
+        raise WidgetError("invalid " + key)
+    result[key] = value
 
 
-def gpu_percent():
-    out = subprocess.run(["ioreg", "-r", "-d", "1", "-c", "IOAccelerator"],
-                         capture_output=True, timeout=5).stdout
-    m = re.search(rb'"Device Utilization %"=(\d+)', out)
-    return int(m.group(1)) if m else None
+def _widget_tone(source, result):
+    if "tone" not in source:
+        return
+    tone = source["tone"]
+    if not isinstance(tone, str):
+        raise WidgetError("invalid tone")
+    if tone in WIDGET_TONES:
+        result["tone"] = tone
 
 
-def sysctl_int(libc, name):
-    v = ctypes.c_int()
-    n = ctypes.c_size_t(ctypes.sizeof(v))
-    if libc.sysctlbyname(name, ctypes.byref(v), ctypes.byref(n), None, 0) != 0:
-        return None
-    return v.value
+def validate_widget_data(template, raw):
+    if not isinstance(raw, dict):
+        raise WidgetError("output must be a JSON object")
+    result = {}
+    if template == "stat":
+        value = raw.get("value")
+        if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+            raise WidgetError("stat value must be text or a number")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise WidgetError("stat value must be finite")
+        result["value"] = value
+        _widget_text(raw, "label", result, required=True)
+        for key in ("unit", "sub"):
+            _widget_text(raw, key, result)
+        _widget_tone(raw, result)
+    elif template == "gauge":
+        value = raw.get("value")
+        if (isinstance(value, bool) or not isinstance(value, (int, float)) or
+                not 0 <= value <= 100 or not math.isfinite(value)):
+            raise WidgetError("gauge value must be a number from 0 to 100")
+        result["value"] = value
+        _widget_text(raw, "label", result, required=True)
+        for key in ("text", "sub"):
+            _widget_text(raw, key, result)
+        _widget_tone(raw, result)
+    elif template == "list":
+        _widget_text(raw, "label", result, required=True)
+        items = raw.get("items")
+        if not isinstance(items, list) or len(items) > 8:
+            raise WidgetError("list items must be an array of at most 8 rows")
+        result["items"] = []
+        for item in items:
+            if not isinstance(item, dict):
+                raise WidgetError("list row must be an object")
+            row = {}
+            _widget_text(item, "title", row, required=True)
+            for key in ("sub", "right"):
+                _widget_text(item, key, row)
+            _widget_tone(item, row)
+            result["items"].append(row)
+        _widget_text(raw, "footer", result)
+    elif template == "text":
+        _widget_text(raw, "label", result, required=True)
+        _widget_text(raw, "title", result, required=True)
+        lines = raw.get("lines")
+        if not isinstance(lines, list) or not lines or len(lines) > 6 or any(not isinstance(line, str) for line in lines):
+            raise WidgetError("text lines must be an array of 1 to 6 strings")
+        result["lines"] = lines[:]
+    else:
+        raise WidgetError("unknown template")
+    return result
 
 
-def memory(libc):
-    """Memory in use (percent) and how hard macOS is squeezing it: 0 fine,
-    1 warning, 2 critical. Both are macOS's own numbers: the percent is 100
-    minus the free percentage `memory_pressure` prints (cached files and
-    memory it can squeeze count as free, so it reads lower than Activity
-    Monitor's Memory Used), and the level is its memory pressure."""
-    free = sysctl_int(libc, b"kern.memorystatus_level")
-    level = sysctl_int(libc, b"kern.memorystatus_vm_pressure_level")
-    if free is None:
-        return None, None
-    return round((100 - free) / 5) * 5, {1: 0, 2: 1, 4: 2}.get(level, 0)
-
-
-class SwapUsage(ctypes.Structure):
-    _fields_ = [("total", ctypes.c_uint64), ("avail", ctypes.c_uint64), ("used", ctypes.c_uint64),
-                ("pagesize", ctypes.c_uint32), ("encrypted", ctypes.c_uint32)]
-
-
-def swap_used(libc):
-    """Swap on disk, in GB."""
-    v = SwapUsage()
-    n = ctypes.c_size_t(ctypes.sizeof(v))
-    if libc.sysctlbyname(b"vm.swapusage", ctypes.byref(v), ctypes.byref(n), None, 0) != 0:
-        return None
-    return round(v.used / 2 ** 30, 1)
-
-
-def swap_moves():
-    """Pages macOS has moved to and from swap since it started."""
-    out = subprocess.run(["vm_stat"], capture_output=True, timeout=5).stdout
-    found = re.findall(rb"Swap(?:ins|outs):\s+(\d+)", out)
-    return sum(int(x) for x in found) if len(found) == 2 else None
-
-
-# Pages moved to or from swap in one MAC_EVERY that count as swapping now:
-# 1000 pages of 16 KB is about 1 MB a second. A big swap that sits still costs
-# nothing; only this traffic slows the Mac down.
-SWAPPING = 1000
-
-
-def mac_loop():
-    libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
-    host = libc.mach_host_self()
-    token = ctypes.c_int()
-    libc.notify_register_check(b"com.apple.system.thermalpressurelevel", ctypes.byref(token))
-    last = cpu_ticks(libc, host)
-    moves = swap_moves()
-    while True:
-        time.sleep(MAC_EVERY)
+def run_widget_command(config, folder):
+    try:
+        proc = subprocess.Popen(config["command"], cwd=folder, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        raise WidgetError("could not start command")
+    output = bytearray()
+    deadline = time.monotonic() + WIDGET_TIMEOUT
+    try:
+        fd = proc.stdout.fileno()
+        os.set_blocking(fd, False)
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise WidgetError("command timed out")
+            ready, _, _ = select.select([fd], [], [], min(remaining, 0.1))
+            if ready:
+                chunk = os.read(fd, min(4096, WIDGET_MAX_OUTPUT + 1 - len(output)))
+                if not chunk:
+                    break
+                output.extend(chunk)
+                if len(output) > WIDGET_MAX_OUTPUT:
+                    raise WidgetError("output exceeds 16 KB")
         try:
-            ticks = cpu_ticks(libc, host)
-            busy = sum(ticks[i] - last[i] for i in (0, 1, 3))
-            total = busy + ticks[2] - last[2]
-            last = ticks
-            heat = ctypes.c_uint64()
-            libc.notify_get_state(token, ctypes.byref(heat))
-            gpu = gpu_percent()
-            mem, squeeze = memory(libc)
-            now_moves = swap_moves()
-            swapping = bool(moves is not None and now_moves is not None and now_moves - moves >= SWAPPING)
-            moves = now_moves
-            # rounded to 5%, so the page only updates when something really moves
-            mac = {"cpu": round(100 * busy / total / 5) * 5 if total else 0,
-                   "gpu": None if gpu is None else round(gpu / 5) * 5,
-                   "heat": min(int(heat.value), 3), "mem": mem, "squeeze": squeeze,
-                   "swap": swap_used(libc), "swapping": swapping, "t": time.time()}
+            status = proc.wait(timeout=max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            raise WidgetError("command timed out")
+        if status:
+            raise WidgetError("command exited with an error")
+    except WidgetError:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            proc.kill()
+        proc.wait()
+        raise
+    finally:
+        proc.stdout.close()
+    try:
+        raw = json.loads(output.decode("utf-8"))
+    except (UnicodeError, ValueError):
+        raise WidgetError("output is not valid JSON")
+    return validate_widget_data(config["template"], raw)
 
-            def change(state):
-                state["mac"] = mac
-            change_state(change)
-        except Exception as e:
-            log("mac reading failed: %s" % e)
+
+def widget_step(config, folder):
+    try:
+        result = run_widget_command(config, folder)
+    except WidgetError as e:
+        log("own widget %s failed: %s" % (config["id"], e))
+        result = None
+
+    def change(state):
+        values = state.setdefault("widgets", {})
+        if result is None:
+            values.pop(config["id"], None)
+        else:
+            values[config["id"]] = result
+    change_state(change)
+    return result
+
+
+def own_widget_loop(config, folder):
+    while os.path.isdir(folder):
+        try:
+            config = read_widget_config(folder)
+        except WidgetError as e:
+            log("own widget %s: %s" % (config["id"], e))
+            return
+        widget_step(config, folder)
+        next_read = time.monotonic() + config["every"]
+        while os.path.isdir(folder) and time.monotonic() < next_read:
+            time.sleep(min(1, max(0, next_read - time.monotonic())))
+
+
+def own_widgets_loop():
+    import threading
+    active = {}
+    while True:
+        active = {wid: thread for wid, thread in active.items() if thread.is_alive()}
+        for config, folder in widget_configs():
+            if config["id"] not in active:
+                thread = threading.Thread(target=own_widget_loop, args=(config, folder), daemon=True)
+                active[config["id"]] = thread
+                thread.start()
+        time.sleep(1)
+
+
+def cmd_add_widget(folder):
+    try:
+        config = read_widget_config(os.path.abspath(folder))
+    except WidgetError as e:
+        sys.exit("Cannot add widget: " + str(e))
+    target_root = widget_dir()
+    target = os.path.join(target_root, config["id"])
+    if os.path.exists(target):
+        sys.exit("A widget with that id is already installed.")
+    os.makedirs(target_root, exist_ok=True)
+    shutil.copytree(os.path.abspath(folder), target)
+    result = widget_step(config, target)
+    print("Added %s." % config["name"])
+    if result is None:
+        print("No data; see ~/.agent-terrarium/log.txt.")
+    else:
+        print(json.dumps(result, ensure_ascii=False))
+
+
+def cmd_remove_widget(wid):
+    if not isinstance(wid, str) or not WIDGET_ID.fullmatch(wid):
+        sys.exit("Invalid widget id.")
+    target = os.path.join(widget_dir(), wid)
+    if not os.path.isdir(target):
+        sys.exit("No such widget.")
+    shutil.rmtree(target)
+
+    def change(state):
+        state.setdefault("widgets", {}).pop(wid, None)
+    change_state(change)
+    print("Removed %s." % wid)
+
+
+def cmd_widgets():
+    configs = widget_configs(log_invalid=True)
+    if not configs:
+        print("No own widgets added.")
+        return
+    for config, _ in configs:
+        print("%s (%s; %s)" % (config["id"], config["name"], config["template"]))
 
 
 def cmd_run():
     import threading
     threading.Thread(target=app_usage_loop, daemon=True).start()
-    threading.Thread(target=mac_loop, daemon=True).start()
-    threading.Thread(target=weather_loop, daemon=True).start()
+    for name in SOURCES:
+        threading.Thread(target=source_loop, args=(name,), daemon=True).start()
+    widget_configs(log_invalid=True)
+    threading.Thread(target=own_widgets_loop, daemon=True).start()
     worker = read_worker()
     if worker:
         cmd_push_loop(worker)
@@ -1048,10 +1462,12 @@ def cmd_set_access(team, aud):
 
 def find_place(name):
     """Up to five places with that name, biggest first, from Open-Meteo's place search."""
-    req = urllib.request.Request(PLACE_URL % quote(name), headers={"User-Agent": "agent-terrarium"})
+    if not isinstance(name, str) or not name.strip() or len(name) > PLACE_QUERY_MAX:
+        raise ValueError("invalid place search")
+    req = urllib.request.Request(PLACE_URL % quote(name.strip()), headers={"User-Agent": "agent-terrarium"})
     with urllib.request.urlopen(req, timeout=15) as res:
         found = json.loads(res.read()).get("results") or []
-    return found
+    return found[:5] if isinstance(found, list) else []
 
 
 def place_label(p):
@@ -1131,12 +1547,122 @@ def is_number(text):
 
 
 def cmd_set_weather(name, lat, lon):
-    config = read_config()
-    config["weather"] = {"name": name, "lat": float(lat), "lon": float(lon)}
+    apply_setting("weather", {"name": name, "lat": float(lat), "lon": float(lon)})
+    print("Saved. The weather shows within a minute.")
+
+
+def save_config(config):
+    if not isinstance(config, dict):
+        raise TypeError("config must be an object")
     os.makedirs(DATA_DIR, exist_ok=True)
     with open(CONFIG_FILE, "w") as f:
         json.dump(config, f)
-    print("Saved. The weather shows within a minute.")
+    os.chmod(CONFIG_FILE, 0o600)   # it may hold the calendar's secret address
+
+
+SETTINGS_LOCK = __import__("threading").Lock()   # the page, the Worker and the CLI may write at once
+
+
+def apply_setting(key, value):
+    """Validate and save one Mac setting shared by the CLI and the page."""
+    with SETTINGS_LOCK:
+        return _apply_setting(key, value)
+
+
+def _apply_setting(key, value):
+    config = read_config()
+    if key == "weather":
+        if value is not None:
+            if not isinstance(value, dict) or set(value) != {"name", "lat", "lon"}:
+                raise ValueError("invalid weather place")
+            name, lat, lon = value["name"], value["lat"], value["lon"]
+            if (not isinstance(name, str) or not name.strip() or len(name) > 100 or
+                    isinstance(lat, bool) or not isinstance(lat, (int, float)) or
+                    isinstance(lon, bool) or not isinstance(lon, (int, float)) or
+                    not (-90 <= lat <= 90) or not (-180 <= lon <= 180)):
+                raise ValueError("invalid weather place")
+            value = {"name": name.strip(), "lat": float(lat), "lon": float(lon)}
+        if value is None:
+            config.pop(key, None)
+        else:
+            config[key] = value
+    elif key == "calendar":
+        if value in (None, "off"):
+            config.pop(key, None)
+        elif (not isinstance(value, str) or len(value) > 2048 or
+              urlsplit(value).scheme.lower() not in ("http", "https", "webcal") or
+              not urlsplit(value).netloc):
+            raise ValueError("invalid calendar address")
+        else:
+            config[key] = {"url": value}
+    elif key == "calendar_countdown":
+        if value is None:
+            config.pop(key, None)
+        elif (not isinstance(value, list) or len(value) > 20 or
+              any(not isinstance(word, str) or not word.strip() or len(word) > 32 for word in value)):
+            raise ValueError("invalid calendar countdown words")
+        else:
+            config[key] = [word.strip() for word in value]
+    elif key in ("github", "nowplaying"):
+        if not isinstance(value, bool):
+            raise ValueError("setting must be on or off")
+        config[key] = value
+    elif key == "workdays":
+        if value is None:
+            config.pop(key, None)
+        elif (not isinstance(value, list) or len(value) > 7 or
+              any(type(day) is not int or day < 0 or day > 6 for day in value) or
+              len(set(value)) != len(value)):
+            raise ValueError("invalid workdays")
+        else:
+            config[key] = sorted(value)
+    elif key == "birthday":
+        if value is None:
+            config.pop(key, None)
+        elif not isinstance(value, str) or not re.fullmatch(r"\d{2}-\d{2}", value):
+            raise ValueError("birthday must be MM-DD")
+        else:
+            try:
+                time.strptime("2000-" + value, "%Y-%m-%d")
+            except ValueError:
+                raise ValueError("birthday must be a real date")
+            config[key] = value
+    else:
+        raise ValueError("unknown setting")
+    save_config(config)
+    return config
+
+
+def cmd_set_calendar(url):
+    if url == "off":
+        apply_setting("calendar", None)
+        print("The calendar is off.")
+        return
+    try:
+        apply_setting("calendar", url)
+    except ValueError:
+        sys.exit("That is not a web link. Use the secret iCal address from your calendar's settings.")
+    print("Saved. The calendar shows within a minute.")
+
+
+def cmd_set_calendar_countdown(text):
+    words = [w for w in text.replace(",", " ").split() if w]
+    if not words or words == ["all"]:
+        apply_setting("calendar_countdown", None)
+        print("Coming up shows every all-day event.")
+    else:
+        apply_setting("calendar_countdown", words)
+        print("Coming up shows all-day events starting with: %s." % ", ".join(words))
+
+
+def cmd_set_github(value):
+    apply_setting("github", value == "on")
+    print("Saved. Your pull requests show within a few minutes." if value == "on" else "Saved. Pull requests are off.")
+
+
+def cmd_set_nowplaying(value):
+    apply_setting("nowplaying", value == "on")
+    print("Saved. What is playing shows within a minute." if value == "on" else "Saved. Now playing is off.")
 
 
 DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
@@ -1156,20 +1682,22 @@ def parse_workdays(text):
 
 
 def cmd_set_workdays(text):
-    config = read_config()
     if text.lower() == "all":
-        config.pop("workdays", None)
+        apply_setting("workdays", None)
     else:
         days = parse_workdays(text)
         if not days:
             print("Days not understood. Try mon-fri, sun-thu, mon,wed,fri or all.")
             return
-        config["workdays"] = days
-    os.makedirs(DATA_DIR, exist_ok=True)
-    with open(CONFIG_FILE, "w") as f:
-        json.dump(config, f)
+        apply_setting("workdays", days)
+    config = read_config()
     print("Saved. The week's pace mark moves on %s." % (
         ", ".join(DAYS[d].title() for d in config["workdays"]) if "workdays" in config else "every day"))
+
+
+def cmd_set_birthday(value):
+    apply_setting("birthday", value)
+    print("Saved.")
 
 
 # ---------- install and uninstall ----------
@@ -1246,6 +1774,8 @@ def cmd_install():
     os.makedirs(APP_DIR, exist_ok=True)
     for name in ("agent_terrarium.py", "index.html"):
         shutil.copy(os.path.join(HERE, name), os.path.join(APP_DIR, name))
+    shutil.copytree(os.path.join(HERE, "sources"), os.path.join(APP_DIR, "sources"), dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__"))
 
     backup = os.path.join(DATA_DIR, "settings.backup-%d.json" % int(time.time()))
     shutil.copy(SETTINGS, backup)
@@ -1351,8 +1881,18 @@ def main():
         cmd_set_weather(args[1], args[2], args[3])
     elif args[0] == "set-weather" and len(args) > 1:
         cmd_set_weather_by_name(" ".join(args[1:]))
+    elif args[0] == "set-github" and len(args) == 2 and args[1] in ("on", "off"):
+        cmd_set_github(args[1])
+    elif args[0] == "set-nowplaying" and len(args) == 2 and args[1] in ("on", "off"):
+        cmd_set_nowplaying(args[1])
+    elif args[0] == "set-calendar" and len(args) == 2:
+        cmd_set_calendar(args[1])
+    elif args[0] == "set-calendar-countdown" and len(args) > 1:
+        cmd_set_calendar_countdown(" ".join(args[1:]))
     elif args[0] == "serve":
         cmd_serve()
+    elif args[0] == "preview":
+        cmd_preview(int(args[1]) if len(args) > 1 and args[1].isdigit() else 8766)
     elif args[0] == "install":
         cmd_install()
     elif args[0] == "uninstall":
@@ -1362,13 +1902,15 @@ def main():
     elif args[0] == "set-character" and len(args) > 1:
         cmd_set_character(args[1])
     elif args[0] == "set-birthday" and len(args) > 1:
-        config = read_config()
-        config["birthday"] = args[1]  # MM-DD
-        with open(CONFIG_FILE, "w") as f:
-            json.dump(config, f)
-        print("Saved.")
+        cmd_set_birthday(args[1])
     elif args[0] == "set-workdays" and len(args) > 1:
         cmd_set_workdays(" ".join(args[1:]))
+    elif args[0] == "add-widget" and len(args) == 2:
+        cmd_add_widget(args[1])
+    elif args[0] == "remove-widget" and len(args) == 2:
+        cmd_remove_widget(args[1])
+    elif args[0] == "widgets" and len(args) == 1:
+        cmd_widgets()
     else:
         print(__doc__)
 

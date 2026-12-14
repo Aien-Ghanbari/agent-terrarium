@@ -1,0 +1,21 @@
+  /* ---------- the Clock and Break tiles ---------- */
+  .w-clock { justify-content: center; align-items: center; text-align: center; }
+  .ck-time { font-size: 46px; font-weight: 700; letter-spacing: -.03em; line-height: 50px; font-variant-numeric: tabular-nums; }
+  .ck-day { font-size: 14px; font-weight: 600; color: var(--w-amber); margin-top: 6px; }
+  .ck-date { font-size: 13px; color: var(--w-muted); }
+  #widgets.narrow .ck-time { font-size: 40px; line-height: 44px; }
+
+  .w-break { align-items: center; }
+  .w-break .lab { align-self: flex-start; }
+  .bk-dial { position: relative; flex: 0 1 76px; width: 76px; max-width: 100%; aspect-ratio: 1; margin-top: 8px; min-height: 0; }
+  .bk-dial svg { display: block; width: 100%; height: 100%; }
+  .bk-back, .bk-bar { fill: none; stroke-width: 9; stroke-linecap: round; }
+  .bk-back { stroke: #24262b; }
+  .bk-bar { stroke: var(--w-lblue); transition: stroke-dasharray 1s ease, stroke .6s; }
+  .w-break[data-mode="knock"] .bk-bar { stroke: var(--w-amber); }
+  .bk-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .bk-mid b { font-size: 22px; line-height: 24px; font-variant-numeric: tabular-nums; }
+  .bk-mid span { font-size: 10px; color: var(--w-muted); }
+  .w-break[data-mode="off"] .bk-mid b, .w-break[data-mode="away"] .bk-mid b { color: var(--w-muted); font-size: 18px; }
+  .bk-foot { margin-top: auto; font-size: 12px; color: var(--w-muted); white-space: nowrap; }
+  .w-break[data-mode="knock"] .bk-foot { color: var(--w-amber); }
