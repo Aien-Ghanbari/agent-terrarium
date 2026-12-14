@@ -547,6 +547,66 @@
   .w-mac[data-size="s"] .dial { flex-basis: 40%; max-width: 44%; font-size: 11px; }
   .w-mac .dial { text-transform: capitalize; }
   .w-mac .dial .word { text-transform: lowercase; }
+  /* ---------- More widgets (Mac-backed): Air, Now playing, Disk ---------- */
+
+  /* Air (s, m) */
+  .tile .air { display: flex; flex: 1; min-height: 0; gap: 14px; }
+  .tile .air-main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .tile.m .air-main { flex: none; width: 42%; }
+  .tile .air-num { font-size: 44px; font-weight: 700; letter-spacing: -.03em; line-height: 48px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .w-air[data-tone="green"] .air-num { color: var(--w-green); }
+  .w-air[data-tone="amber"] .air-num { color: var(--w-amber); }
+  .w-air[data-tone="red"] .air-num { color: var(--w-red); }
+  .w-air[data-tone="grey"] .air-num { color: var(--w-grey); }
+  .tile .air-word { font-size: 14px; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .air-sub { font-size: 12px; color: var(--w-muted); margin-top: 2px; white-space: nowrap; }
+  .tile .air-foot { font-size: 12px; color: var(--w-muted); margin-top: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-air.old .air-foot { color: var(--w-amber); }
+  .tile .air-pollen { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px;
+    padding-left: 14px; border-left: 1px solid var(--w-edge); }
+  .tile .air-phead { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--w-muted); }
+  .tile .air-plist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+  .tile .air-prow { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 12px; min-width: 0; }
+  .tile .air-pname { color: var(--w-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .air-plv { font-weight: 600; white-space: nowrap; }
+  .tile .air-plv.air-green { color: var(--w-green); }
+  .tile .air-plv.air-amber { color: var(--w-amber); }
+  .tile .air-plv.air-red { color: var(--w-red); }
+  .tile .air-plv.air-grey { color: var(--w-grey); }
+  .tile .air-pnone { font-size: 13px; color: var(--w-muted); }
+  #widgets.narrow .tile .air-num { font-size: 40px; line-height: 44px; }
+  #widgets.narrow .tile .air-plist { grid-template-columns: 1fr; gap: 3px; }
+  #widgets.narrow .tile .air-prow:nth-child(n+5) { display: none; }
+
+  /* Now playing (m) */
+  .w-nowplaying { gap: 10px; }
+  .np-body { display: flex; align-items: center; gap: 12px; flex: 1; min-height: 0; min-width: 0; }
+  .np-art { width: 46px; height: 46px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, .07); color: var(--w-muted); }
+  .w-nowplaying.active .np-art { background: rgba(111, 182, 232, .16); color: var(--w-blue); }
+  .np-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .np-track { font-size: 17px; font-weight: 600; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-nowplaying.empty .np-track { color: var(--w-muted); font-weight: 500; }
+  .np-artist { font-size: 13px; color: var(--w-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-foot { margin-top: auto; font-size: 12px; color: var(--w-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-nowplaying.active .np-foot { color: var(--w-blue); }
+  .w-nowplaying.old .np-foot { color: var(--w-amber); }
+
+  /* Disk (s) */
+  .w-disk { align-items: center; }
+  .w-disk .lab { align-self: flex-start; }
+  .dk-dial { position: relative; flex: 0 1 76px; width: 76px; max-width: 100%; aspect-ratio: 1; margin-top: 8px; min-height: 0; }
+  .dk-dial svg { display: block; width: 100%; height: 100%; }
+  .dk-back, .dk-bar { fill: none; stroke-width: 9; stroke-linecap: round; }
+  .dk-back { stroke: #24262b; }
+  .dk-bar { stroke: var(--w-green); transition: stroke-dasharray 1s ease, stroke .6s; }
+  .w-disk[data-tone="warn"] .dk-bar { stroke: var(--w-amber); }
+  .w-disk[data-tone="low"] .dk-bar { stroke: var(--w-red); }
+  .dk-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .dk-mid b { font-size: 22px; line-height: 24px; font-variant-numeric: tabular-nums; }
+  .dk-mid span { font-size: 10px; color: var(--w-muted); }
+  .dk-foot { margin-top: auto; font-size: 12px; color: var(--w-muted); white-space: nowrap; }
+  .w-disk.old .dk-foot { color: var(--w-amber); }
   /* ---------- the Pull requests tile ---------- */
   .w-prs { gap: 9px; }
   .pr-list { display: flex; flex-direction: column; gap: 9px; min-height: 0; }
@@ -3203,6 +3263,133 @@
       });
     })();
   }
+  // ---------- the Air widget: European AQI and pollen (s, m) ----------
+  // The pure part touches no page, so Node can test it: tests/air.test.js loads
+  // this file. data.air is { aqi, pm2_5, pm10, pollen, place, t } from sources/air.py.
+  const AirMath = (function () {
+    const pad = (n) => String(n).padStart(2, "0");
+    const POLLEN = [
+      ["grass", "Grass"],
+      ["birch", "Birch"],
+      ["alder", "Alder"],
+      ["mugwort", "Mugwort"],
+      ["olive", "Olive"],
+      ["ragweed", "Ragweed"],
+    ];
+
+    // EEA European AQI bands
+    function describe(aqi) {
+      if (typeof aqi !== "number" || !isFinite(aqi)) return { word: "Unknown", tone: "grey" };
+      if (aqi <= 20) return { word: "Good", tone: "green" };
+      if (aqi <= 40) return { word: "Fair", tone: "green" };
+      if (aqi <= 60) return { word: "Moderate", tone: "amber" };
+      if (aqi <= 80) return { word: "Poor", tone: "red" };
+      if (aqi <= 100) return { word: "Very poor", tone: "red" };
+      return { word: "Extremely poor", tone: "red" };
+    }
+
+    function pollenLevel(v) {
+      if (typeof v !== "number" || !isFinite(v)) return null;
+      if (v <= 0) return { text: "None", tone: "grey" };
+      if (v < 10) return { text: "Low", tone: "green" };
+      if (v < 50) return { text: "Moderate", tone: "amber" };
+      return { text: "High", tone: "red" };
+    }
+
+    // Pollen rows in display order, highest levels first.
+    function pollenRows(pollen) {
+      if (!pollen || typeof pollen !== "object") return [];
+      const rows = [];
+      POLLEN.forEach(([key, name], idx) => {
+        const lv = pollenLevel(pollen[key]);
+        if (lv) rows.push({ key, name, value: pollen[key], text: lv.text, tone: lv.tone, idx });
+      });
+      rows.sort((a, b) => (b.value - a.value) || (a.idx - b.idx));
+      return rows;
+    }
+
+    function foot(a, old) {
+      if (old && a.t) {
+        const d = new Date(a.t * 1000);
+        return "as of " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+      }
+      if (typeof a.pm2_5 === "number" && isFinite(a.pm2_5)) {
+        return "PM2.5 " + Math.round(a.pm2_5) + " µg/m³";
+      }
+      return a.place || "";
+    }
+
+    const api = { describe, pollenLevel, pollenRows, foot };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
+
+  if (typeof Terrarium !== "undefined") {
+    function div(cls, parent) {
+      const d = document.createElement("div");
+      d.className = cls;
+      if (parent) parent.appendChild(d);
+      return d;
+    }
+
+    function build(el, size) {
+      el.classList.add("w-air");
+      const root = div("air", el);
+      const main = div("air-main", root);
+      const lab = div("lab", main);
+      lab.textContent = "Air";
+      const num = div("air-num", main);
+      const word = div("air-word", main);
+      const sub = div("air-sub", main);
+      sub.textContent = "European AQI";
+      const foot = div("air-foot", main);
+      const ref = { root, size, lab, num, word, foot };
+      if (size === "m") {
+        const side = div("air-pollen", root);
+        div("air-phead", side).textContent = "Pollen";
+        ref.plist = div("air-plist", side);
+        ref.pnone = div("air-pnone", side);
+        ref.pnone.textContent = "Unavailable here";
+      }
+      return ref;
+    }
+
+    Terrarium.widget({
+      id: "air",
+      name: "Air",
+      sizes: ["s", "m"],
+      on: false,
+      needs: "air",
+      render(el, a, size) {
+        let ref = el._air;
+        if (!ref || ref.size !== size || !el.contains(ref.root)) {
+          el.textContent = "";
+          ref = build(el, size);
+          el._air = ref;
+        }
+        const info = AirMath.describe(a.aqi);
+        const old = typeof lostMac === "function" && lostMac();
+        el.dataset.tone = info.tone;
+        el.classList.toggle("old", !!old);
+        ref.lab.textContent = a.place ? "Air · " + a.place : "Air";
+        ref.num.textContent = typeof a.aqi === "number" ? String(Math.round(a.aqi)) : "–";
+        ref.word.textContent = info.word;
+        ref.foot.textContent = AirMath.foot(a, old);
+        if (ref.plist) {
+          const rows = AirMath.pollenRows(a.pollen);
+          ref.plist.textContent = "";
+          ref.plist.hidden = !rows.length;
+          ref.pnone.hidden = !!rows.length;
+          rows.forEach((r) => {
+            const row = div("air-prow", ref.plist);
+            div("air-pname", row).textContent = r.name;
+            const lv = div("air-plv air-" + r.tone, row);
+            lv.textContent = r.text;
+          });
+        }
+      },
+    });
+  }
   // ---------- the Battery widget: the Mac's charge ----------
   // The pure part touches no page, so Node can test it: tests/battery.test.js
   // loads this file. data.battery is { pct, state, mins, t } from sources/battery.py.
@@ -3546,6 +3733,89 @@
       },
     });
   }
+  // ---------- the Disk widget: free space on the Mac's disk (s) ----------
+  // The pure part touches no page, so Node can test it: tests/disk.test.js
+  // loads this file. data.disk is { free, total, pct, t } from sources/disk.py.
+  const DiskMath = (function () {
+    const pad = (n) => String(n).padStart(2, "0");
+
+    // green under 80%, amber 80-89%, red from 90%
+    function tone(pct) { return pct >= 90 ? "low" : pct >= 80 ? "warn" : "ok"; }
+
+    function fmtSpace(bytes) {
+      if (typeof bytes !== "number" || !isFinite(bytes) || bytes < 0) return "";
+      if (bytes >= 1e12) return (bytes / 1e12).toFixed(1).replace(/\.0$/, "") + " TB";
+      if (bytes >= 100e9) return Math.round(bytes / 1e9) + " GB";
+      if (bytes >= 1e9) return (bytes / 1e9).toFixed(1).replace(/\.0$/, "") + " GB";
+      if (bytes >= 1e6) return Math.round(bytes / 1e6) + " MB";
+      return Math.round(bytes / 1e3) + " KB";
+    }
+
+    function line(d, old) {
+      if (old && d.t) {
+        const dt = new Date(d.t * 1000);
+        return "as of " + pad(dt.getHours()) + ":" + pad(dt.getMinutes());
+      }
+      const s = fmtSpace(d.free);
+      return s ? s + " free" : "";
+    }
+
+    const api = { tone, fmtSpace, line };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
+
+  if (typeof Terrarium !== "undefined") {
+    const SVGNS = "http://www.w3.org/2000/svg";
+    function dkSvg(parent, tag, attrs) {
+      const n = document.createElementNS(SVGNS, tag);
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      parent.appendChild(n);
+      return n;
+    }
+
+    Terrarium.widget({
+      id: "disk",
+      name: "Disk",
+      sizes: ["s"],
+      on: false,
+      needs: "disk",
+      render(el, d) {
+        let ref = el._dk;
+        if (!ref || !el.contains(ref.root)) {
+          el.textContent = "";
+          el.classList.add("w-disk");
+          const lab = document.createElement("div");
+          lab.className = "lab";
+          lab.textContent = "Disk";
+          const dial = document.createElement("div");
+          dial.className = "dk-dial";
+          const svg = dkSvg(dial, "svg", { viewBox: "0 0 100 100", "aria-hidden": "true" });
+          const arc = "M21.7 78.3 A40 40 0 1 1 78.3 78.3";
+          dkSvg(svg, "path", { d: arc, class: "dk-back" });
+          const bar = dkSvg(svg, "path", { d: arc, class: "dk-bar", pathLength: 100, "stroke-dasharray": "0 100" });
+          const mid = document.createElement("div");
+          mid.className = "dk-mid";
+          const big = document.createElement("b");
+          const small = document.createElement("span");
+          small.textContent = "%";
+          mid.append(big, small);
+          dial.appendChild(mid);
+          const foot = document.createElement("div");
+          foot.className = "dk-foot";
+          el.append(lab, dial, foot);
+          ref = el._dk = { root: dial, bar, big, foot };
+        }
+        const pct = Math.max(0, Math.min(100, Number(d.pct) || 0));
+        const old = typeof lostMac === "function" && lostMac();
+        el.dataset.tone = DiskMath.tone(pct);
+        el.classList.toggle("old", !!old);
+        ref.bar.setAttribute("stroke-dasharray", Math.max(pct ? 0.5 : 0, pct) + " 100");
+        ref.big.textContent = Math.round(pct);
+        ref.foot.textContent = DiskMath.line(d, old);
+      },
+    });
+  }
   // ---------- the Mac widget: CPU, GPU, memory and heat, and the swap note ----------
   // The pure part (the swap note, the old-data test) touches no page, so Node
   // can test it: tests/mac.test.js loads this file. The gauges are v1's
@@ -3615,6 +3885,110 @@
         if (m.gpu != null) g.gpu.show(m.gpu);
         if (m.mem != null) g.mem.show(m.mem, ["var(--green)", "var(--amber)", "var(--red)"][m.squeeze || 0]);
         if (m.heat != null) g.heat.show(m.heat);
+      },
+    });
+  }
+  // ---------- the Now playing widget: Music or Spotify on the Mac (m) ----------
+  // The pure part touches no page, so Node can test it: tests/nowplaying.test.js
+  // loads this file. Track and artist come from Music/Spotify: textContent only.
+  const NowPlayingMath = (function () {
+    const pad = (n) => String(n).padStart(2, "0");
+
+    function asOf(t) {
+      const d = new Date(t * 1000);
+      return "as of " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    function viewModel(np, old) {
+      const stale = !!(old && np && np.t);
+      if (!np || !np.track) {
+        return {
+          empty: true,
+          active: false,
+          track: "Nothing playing",
+          artist: "",
+          foot: stale ? asOf(np.t) : "Music & Spotify",
+          stale,
+        };
+      }
+      const active = !!(np.playing || np.state === "playing");
+      const status = active ? "Playing" : "Paused";
+      const parts = [np.app ? String(np.app) : "", status].filter(Boolean);
+      return {
+        empty: false,
+        active,
+        track: String(np.track),
+        artist: np.artist ? String(np.artist) : "",
+        foot: stale ? asOf(np.t) : parts.join(" · "),
+        stale,
+      };
+    }
+
+    const api = { viewModel };
+    if (typeof module !== "undefined") module.exports = api;
+    return api;
+  })();
+
+  if (typeof Terrarium !== "undefined") {
+    const SVGNS = "http://www.w3.org/2000/svg";
+    function noteIcon() {
+      const svg = document.createElementNS(SVGNS, "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("width", "24");
+      svg.setAttribute("height", "24");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "1.8");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      const p = document.createElementNS(SVGNS, "path");
+      p.setAttribute("d", "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z");
+      svg.appendChild(p);
+      return svg;
+    }
+
+    Terrarium.widget({
+      id: "nowplaying",
+      name: "Now playing",
+      sizes: ["m"],
+      on: false,
+      needs: "nowplaying",
+      render(el, np) {
+        let ref = el._np;
+        if (!ref || !el.contains(ref.root)) {
+          el.textContent = "";
+          el.classList.add("w-nowplaying");
+          const lab = document.createElement("div");
+          lab.className = "lab";
+          lab.textContent = "Now playing";
+          const body = document.createElement("div");
+          body.className = "np-body";
+          const art = document.createElement("div");
+          art.className = "np-art";
+          art.appendChild(noteIcon());
+          const info = document.createElement("div");
+          info.className = "np-info";
+          const track = document.createElement("div");
+          track.className = "np-track";
+          const artist = document.createElement("div");
+          artist.className = "np-artist";
+          info.append(track, artist);
+          body.append(art, info);
+          const foot = document.createElement("div");
+          foot.className = "np-foot";
+          el.append(lab, body, foot);
+          ref = el._np = { root: body, track, artist, foot };
+        }
+        const old = typeof lostMac === "function" && lostMac();
+        const vm = NowPlayingMath.viewModel(np, old);
+        el.classList.toggle("active", vm.active);
+        el.classList.toggle("empty", vm.empty);
+        el.classList.toggle("old", vm.stale);
+        ref.track.textContent = vm.track;
+        ref.artist.textContent = vm.artist;
+        ref.artist.hidden = !vm.artist;
+        ref.foot.textContent = vm.foot;
       },
     });
   }
