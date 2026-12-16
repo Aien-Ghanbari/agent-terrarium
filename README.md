@@ -509,5 +509,3 @@ very welcome, and I'd be thankful.
 ## Licence
 
 MIT, see `LICENSE`. All characters are original pixel art made for this project.
-
-Not made by or affiliated with Anthropic. Claude and Claude Code are trademarks of Anthropic.
