@@ -1,5 +1,6 @@
   // ---------- render: the Mac's latest news onto the page ----------
   let lastFive = null;
+  let lastAgyFive = null;
   function render() {
     const now = Date.now();
     const lost = lostMac();
@@ -12,10 +13,14 @@
       if (mood === "needs" && page !== "home") showPage("home");
     }
 
-    // the 5-hour window reset: a small party
+    // a 5-hour window reset (Claude or Antigravity): a small party
     const five = usage.five_hour;
-    if (five && lastFive != null && lastFive >= 15 && five.pct < lastFive - 10) cheer();
+    const agyFive = data && data.antigravity && data.antigravity.five_hour;
+    const claudeReset = five && lastFive != null && lastFive >= 15 && five.pct < lastFive - 10;
+    const agyReset = agyFive && lastAgyFive != null && lastAgyFive >= 15 && agyFive.pct < lastAgyFive - 10;
+    if (claudeReset || agyReset) cheer();
     if (five) lastFive = five.pct;
+    if (agyFive) lastAgyFive = agyFive.pct;
 
     ["pixel", "soft", "outline"].forEach((style) => document.body.classList.toggle(style, settings.style === style));
 

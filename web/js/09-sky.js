@@ -5,8 +5,8 @@
   function sizeSky() {
     const r = Math.min(devicePixelRatio || 1, 2);
     const W = strip.clientWidth, H = strip.clientHeight;
-    sky.width = W * r;
-    sky.height = H * r;
+    sky.width = Math.round(W * r);
+    sky.height = Math.round(H * r);
     ctx.setTransform(r, 0, 0, r, 0, 0);
     stars = [];
     for (let i = 0, n = Math.round(W * H / 6000); i < n; i++) stars.push({ x: Math.random() * W, y: Math.random() * H,
@@ -58,25 +58,34 @@
     ctx.fill();
     ctx.restore();
   }
+  function clearSky() {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, sky.width, sky.height);
+    ctx.restore();
+  }
   let lastFrame = 0;
   let skyBlank = false;
   function drawSky(t) {
     requestAnimationFrame(drawSky);
+    if (t < lastFrame) lastFrame = t - 40;
     if (t - lastFrame < 40) return;      // about 25 frames a second is plenty
     const dt = Math.min(.1, (t - lastFrame) / 1000);
     lastFrame = t;
     const W = strip.clientWidth, H = strip.clientHeight;
+    const r = Math.min(devicePixelRatio || 1, 2);
+    if (sky.width !== Math.round(W * r) || sky.height !== Math.round(H * r)) sizeSky();
     const onHome = page === "home";
     const night = isNight() && onHome;
     const wx = settings.weather === "on" && onHome ? weatherNow() : null;
     const kind = wx && wx.kind;
     const busy = night || confetti.length || (kind && kind !== "clear");
     if (!busy) {                          // nothing to draw: leave the canvas alone
-      if (!skyBlank) { ctx.clearRect(0, 0, W, H); skyBlank = true; }
+      if (!skyBlank) { clearSky(); skyBlank = true; }
       return;
     }
     skyBlank = false;
-    ctx.clearRect(0, 0, W, H);
+    clearSky();
 
     if (night) {
       // stars drift slowly to the left, so none stays on one spot
