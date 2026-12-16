@@ -260,7 +260,7 @@ def tool_kind(name):
     """Which prop the pet holds for a tool. Only this word leaves the Mac."""
     name = name or ""
     # Claude Code's names, then Antigravity's
-    if name in ("Bash", "BashOutput", "KillShell", "KillBash", "run_command", "command_status",
+    if name in ("Bash", "BashOutput", "KillShell", "KillBash", "PowerShell", "run_command", "command_status",
                 "send_command_input"):
         return "bash"
     if name in ("Read", "Grep", "Glob", "LS", "NotebookRead", "read_file", "view_file", "grep_search",

@@ -520,7 +520,7 @@ job out again. Other hooks stay as they are.
 - `examples/widgets/todo/`: an example widget of your own
 - `worker/`: the two Cloudflare Workers; `worker/csp.mjs` holds the page's Content Security Policy
 - `tools/build_page.py`: builds `index.html` from `web/`; `tools/demo_server.py` serves the page with demo data
-- `tests/`: `node --test tests/` and `/usr/bin/python3 -m unittest discover tests`
+- `tests/`: `node --test tests/*.test.js` and `/usr/bin/python3 -m unittest discover tests`
 - `docs/v2/`: the v2 plan, the widget contract and the security notes
 - `~/.agent-terrarium/log.txt`: what the script heard, for checking it works
 

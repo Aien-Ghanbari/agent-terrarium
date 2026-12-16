@@ -97,6 +97,12 @@ class Utf8Test(unittest.TestCase):
             self.assertEqual(at.read_stdin_json()["cwd"], "C:/x/Zoë")
 
 
+class ToolKindTest(unittest.TestCase):
+    def test_powershell_holds_the_command_prop(self):
+        # Claude Code on Windows runs commands with its PowerShell tool
+        self.assertEqual(at.tool_kind("PowerShell"), "bash")
+
+
 class HostTest(unittest.TestCase):
     def test_view_names_the_host_for_the_gauges_label(self):
         with mock.patch.object(at, "read_state", lambda: {}), mock.patch.object(at, "read_config", lambda: {}):
