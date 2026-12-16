@@ -351,8 +351,10 @@ works the same, apart from these widgets:
 - **Battery** shows on a laptop; a desktop has none, as on a Mac.
 - **Disk** shows the system drive, usually `C:`.
 - **Now playing** isn't on Windows yet.
-- **Usage from the desktop app** isn't either: the status line's usage
-  from Claude Code works as usual.
+- **Usage** fills only from Claude Code in a terminal (`claude`), through
+  its status line. The desktop app runs no status line, and on Windows it
+  keeps its web cache locked, so the meter stays empty while you use only
+  the desktop app. Send one message in a terminal session and it fills.
 
 `python agent_terrarium.py uninstall` takes everything out again, the Run
 key included.
