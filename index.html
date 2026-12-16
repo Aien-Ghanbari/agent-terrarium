@@ -1021,7 +1021,7 @@
     let pointerStart = null;
     let wheelAt = 0;          // the last wheel event that could turn a page
 
-    // widget({ id, name, sizes, on, needs, render(el, data, size) })
+    // widget({ id, name, sizes, on, needs, shows, render(el, data, size) })
     function widget(def) {
       const sizes = (def.sizes || []).filter((s) => s === "s" || s === "m" || s === "l");
       if (!def.id || !def.name || !sizes.length || typeof def.render !== "function") {
@@ -1029,7 +1029,8 @@
         return;
       }
       const w = { id: String(def.id), name: String(def.name), sizes, on: def.on !== false,
-                  needs: def.needs || null, render: def.render };
+                  needs: def.needs || null, render: def.render,
+                  shows: typeof def.shows === "function" ? def.shows : null };
       const i = registry.findIndex((x) => x.id === w.id);
       if (i >= 0) registry[i] = w; else registry.push(w);
       schedule();
@@ -1043,8 +1044,11 @@
       for (const k of w.needs.split(".")) d = d == null ? d : d[k];
       return d == null ? null : d;
     }
-    // A widget whose data is missing is left out of the grid.
-    function available(w) { return !w.needs || dataFor(w) != null; }
+    // A widget whose data is missing, or whose shows(state) says no, is left out
+    // of the grid.
+    function available(w) {
+      return (!w.needs || dataFor(w) != null) && (!w.shows || !!w.shows(state));
+    }
 
     function update(data, home) {
       state = data;
@@ -3670,7 +3674,9 @@
     }
 
     function available(w, latest) {
-      if (!w.needs || !latest) return true;
+      if (!latest) return true;
+      if (w.shows && !w.shows(latest)) return false;
+      if (!w.needs) return true;
       return w.needs.split(".").reduce((o, key) => o == null ? o : o[key], latest) != null;
     }
 
@@ -6267,7 +6273,15 @@
       return "At this pace the session runs out around " + fmt(eta * 1000) + ", " + gap + " before it resets.";
     }
 
-    const api = { arcDash, paceMark, freshness, forecastLine, OLD_AFTER };
+    // Whether the Claude tile shows. On a PC it waits for usage: Windows' desktop
+    // app gives none, only Claude Code in a terminal does, so it may never fill.
+    function shown(state) {
+      if (!state || state.host !== "pc") return true;
+      const usage = state.usage;
+      return !!(usage && (usage.five_hour || usage.seven_day));
+    }
+
+    const api = { arcDash, paceMark, freshness, forecastLine, shown, OLD_AFTER };
     if (typeof module !== "undefined") module.exports = api;
     if (typeof Terrarium === "undefined") return;
 
@@ -6346,6 +6360,7 @@
         name: opts.name,
         sizes: ["l", "m"],
         needs: opts.needs || null,
+        shows: opts.shows || null,
         render(el, raw, size) {
           if (!el._u || el._u.lab.parentNode !== el) el._u = build(el, opts.name);
           el.classList.add("w-usage");
@@ -6398,6 +6413,7 @@
       id: "usage",
       name: "Claude",
       emptyNote: "no usage yet · send Claude a message",
+      shows: shown,
       unpack(state) {
         return {
           usage: state && state.usage,

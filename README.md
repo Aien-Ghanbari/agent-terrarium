@@ -351,10 +351,11 @@ works the same, apart from these widgets:
 - **Battery** shows on a laptop; a desktop has none, as on a Mac.
 - **Disk** shows the system drive, usually `C:`.
 - **Now playing** isn't on Windows yet.
-- **Usage** fills only from Claude Code in a terminal (`claude`), through
-  its status line. The desktop app runs no status line, and on Windows it
-  keeps its web cache locked, so the meter stays empty while you use only
-  the desktop app. Send one message in a terminal session and it fills.
+- **The Claude card** stays hidden until there is usage to show. Usage
+  comes only from Claude Code in a terminal (`claude`), through its status
+  line: the desktop app runs no status line, and on Windows it keeps its web
+  cache locked. If you use only the desktop app, the card never appears.
+  Send one message in a terminal session and it shows up.
 
 `python agent_terrarium.py uninstall` takes everything out again, the Run
 key included.

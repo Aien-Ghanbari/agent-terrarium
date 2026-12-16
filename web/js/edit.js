@@ -76,7 +76,9 @@
     }
 
     function available(w, latest) {
-      if (!w.needs || !latest) return true;
+      if (!latest) return true;
+      if (w.shows && !w.shows(latest)) return false;
+      if (!w.needs) return true;
       return w.needs.split(".").reduce((o, key) => o == null ? o : o[key], latest) != null;
     }
 
