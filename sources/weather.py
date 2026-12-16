@@ -8,7 +8,7 @@ import urllib.request
 
 EVERY = 30 * 60        # seconds between reads
 WHEN_EMPTY = 60        # no place set: look again after this long, in case it is
-WHEN_FAILED = 5 * 60   # a failed read: try again after this long
+WHEN_FAILED = 60       # a failed read (often no network yet just after waking): try again soon
 
 URL = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s"
        "&current=temperature_2m,weather_code,is_day,wind_speed_10m"

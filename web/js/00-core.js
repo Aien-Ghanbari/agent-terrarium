@@ -79,7 +79,9 @@
         wantedPageIndex = grid.page(kind, undefined, g.pages);
       }
 
-      root.className = kind;
+      // swap only the kind: "editing" and the edge marks belong to edit mode, and
+      // wiping them on each refresh made the grid jump out and back in
+      if (!root.classList.contains(kind)) { root.classList.remove("wide", "narrow"); root.classList.add(kind); }
       let track = root.firstChild;
       if (!track) { track = document.createElement("div"); track.className = "wtrack"; root.appendChild(track); }
       while (track.children.length < out.pages) {

@@ -18,7 +18,13 @@
     background: rgba(240, 180, 76, .14); border-radius: 14px; padding: 10px 12px;
     font-size: 13px; line-height: 18px; color: #f0c675;
   }
-  .u-note { font-size: 11px; color: var(--w-grey); opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* the age note sits in the top right, beside the title, so the rings never shrink for it */
+  .u-note {
+    position: absolute; top: 14px; right: 18px; max-width: 62%; text-align: right;
+    font-size: 11px; line-height: 15px; color: var(--w-grey); opacity: .85;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #widgets.narrow .tile .u-note { top: 14px; right: 14px; font-size: 10px; }
   .tile.u-old .u-dial, .tile.u-old .u-legend { opacity: .45; }
   /* medium: the arc on the left, legend (one column) on the right */
   .tile.m.w-usage .u-body, .tile.m[data-id="usage"] .u-body, .tile.m[data-id="antigravity"] .u-body { flex-direction: row; align-items: center; gap: 16px; }

@@ -1148,14 +1148,26 @@ def source_step(name, mod):
         return getattr(mod, "WHEN_FAILED", mod.EVERY)
 
 
+def wall_sleep(seconds, step=20):
+    """Waits until `seconds` of wall-clock time have passed. time.sleep stops
+    counting while the Mac sleeps, so a 30-minute wait begun at night would
+    still have minutes to run after waking, with the page showing nothing."""
+    end = time.time() + seconds
+    while True:
+        left = end - time.time()
+        if left <= 0:
+            return
+        time.sleep(min(step, left))
+
+
 def source_loop(name):
     import importlib
     mod = importlib.import_module("sources." + name)
     if hasattr(mod, "start"):
         mod.start()
-    time.sleep(getattr(mod, "START_AFTER", 0))
+    wall_sleep(getattr(mod, "START_AFTER", 0))
     while True:
-        time.sleep(source_step(name, mod))
+        wall_sleep(source_step(name, mod))
 
 
 # ---------- your own widgets ----------
@@ -1376,9 +1388,10 @@ def own_widget_loop(config, folder):
             log("own widget %s: %s" % (config["id"], e))
             return
         widget_step(config, folder)
-        next_read = time.monotonic() + config["every"]
-        while os.path.isdir(folder) and time.monotonic() < next_read:
-            time.sleep(min(1, max(0, next_read - time.monotonic())))
+        # wall-clock time: the monotonic clock stops while the Mac sleeps
+        next_read = time.time() + config["every"]
+        while os.path.isdir(folder) and time.time() < next_read:
+            time.sleep(min(1, max(0, next_read - time.time())))
 
 
 def own_widgets_loop():

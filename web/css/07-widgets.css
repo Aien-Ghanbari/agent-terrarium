@@ -6,16 +6,16 @@
     --w-tile: rgba(255, 255, 255, .07); --w-edge: rgba(255, 255, 255, .08);
     color: var(--w-text);
   }
-  /* the grid sits above the pets' strip, which takes the bottom 25% */
+  /* the grid sits above the pets' strip, which takes the bottom 23% */
   /* a container, so the cells can be squares sized from its width and height */
   #widgets { position: absolute; z-index: 5; overflow: hidden; container-type: size; }
   #widgets.wide {
     --cols: 6; --rows: 3; --gap: 14px; --round: 24px; --pad: 14px 18px;
-    left: 24px; right: 24px; top: 24px; bottom: calc(25% + 26px);
+    left: 24px; right: 24px; top: 34px; bottom: calc(23% + 26px);
   }
   #widgets.narrow {
     --cols: 2; --rows: 3; --gap: 12px; --round: 22px; --pad: 14px;
-    left: 16px; right: 16px; top: max(60px, calc(env(safe-area-inset-top) + 16px)); bottom: calc(25% + 36px);
+    left: 16px; right: 16px; top: max(66px, calc(env(safe-area-inset-top) + 22px)); bottom: calc(23% + 36px);
   }
   .wtrack { display: flex; height: 100%; transition: transform .35s ease; }
   @media (prefers-reduced-motion: reduce) { .wtrack { transition: none; } }
@@ -40,7 +40,7 @@
   #widgets.narrow .tile .lab { font-size: 11px; }
   .tile .ph { margin-top: 6px; font-size: 14px; color: var(--w-muted); white-space: pre; }
   #widget-dots {
-    position: absolute; z-index: 6; left: 50%; bottom: calc(25% + 9px); transform: translateX(-50%);
+    position: absolute; z-index: 6; left: 50%; bottom: calc(23% + 9px); transform: translateX(-50%);
     display: flex; align-items: center; justify-content: center; gap: 10px; height: 20px;
   }
   #widget-dots[hidden] { display: none; }
@@ -50,13 +50,13 @@
   }
   .widget-dot[aria-current="page"] { background: var(--w-text); opacity: 1; }
 
-  /* the pets' strip: a panel along the bottom 25% with a ground line; the pets
+  /* the pets' strip: a panel along the bottom 23% with a ground line; the pets
      live in it and nowhere else. It takes touches (petting), the grid above it
      keeps its own. The sizes are the design's: tablet, then phone. */
   #strip {
     --pet: 44px; --mini: 18px; --ground: 40px; --tag-max: 84px;
     position: absolute; z-index: 1; overflow: hidden;
-    top: 75%; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+    top: 77%; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
     bottom: max(24px, calc(env(safe-area-inset-bottom) + 8px));
     border-radius: 26px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .07);
   }
