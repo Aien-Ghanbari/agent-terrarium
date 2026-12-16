@@ -2,8 +2,8 @@
 
 **Desk pets that show what your coding agents are doing.**
 
-Put an old phone or iPad next to your laptop. Every Claude Code chat becomes a
-little pixel pet that walks along the bottom of the screen: it works while the
+Put an old phone or iPad next to your laptop. Every Claude Code or Antigravity
+chat becomes a little pixel pet that walks along the bottom of the screen: it works while the
 agent works, waves when the agent needs you, celebrates when it is done and
 falls asleep when nothing is open. Above them sits a grid of widgets: your
 Claude usage (5-hour and weekly limits), every chat and what it is doing, the
@@ -13,6 +13,7 @@ to open a terminal to check.
 ![Agent Terrarium on an iPad: widgets for usage, clock, weather, calendar, Mac, agents and more, with the pets' strip along the bottom](docs/screenshots/ipad.png)
 
 - Works with **Claude Code** in the terminal and in the **Claude desktop app**
+- Works with **Antigravity** too: its chats get pets in the same strip, marked ✦ ([more](#antigravity))
 - Any **second screen**: spare iPhone, Android phone, iPad or tablet, as a home screen web app
 - One pet per chat, with **little helpers for subagents**
 - **Usage meter** for the 5-hour session and the week, with reset times
@@ -35,10 +36,12 @@ to open a terminal to check.
 - [From anywhere: Cloudflare](#from-anywhere-cloudflare)
 - [Weather](#weather)
 - [Usage from the desktop app](#usage-from-the-desktop-app)
+- [Antigravity](#antigravity)
 - [Privacy](#privacy)
 - [Security](#security)
 - [Uninstall](#uninstall)
 - [Files](#files)
+- [Help wanted: Codex and Windows](#help-wanted-codex-and-windows)
 
 ## What you see
 
@@ -58,7 +61,8 @@ itself.
 ### The pets
 
 Each open chat gets its own pet in the strip, with the chat's name under it, in
-its own colour.
+its own colour. Antigravity chats have a ✦ before their name and colours of
+their own.
 
 | The pet | When |
 |---|---|
@@ -293,7 +297,8 @@ Claude Code feeds it through two of its own features:
 `agent_terrarium.py` saves that in `~/.agent-terrarium/state.json` and serves a page on
 port 8765. Small readers in `sources/` add the weather, the Mac's gauges, the
 battery, the calendar and the rest, each on its own schedule. The phone opens
-the page full screen and gets every change live. Nothing reads Claude's
+the page full screen and gets every change live. Antigravity's own hooks feed
+it the same way (see [Antigravity](#antigravity)). Nothing reads Claude's
 sign-in; only Claude Code talks to Anthropic.
 
 Plain Python 3 from macOS, no packages to install. The page is written as
@@ -311,7 +316,9 @@ cd agent-terrarium
 This copies the script, the page and `sources/` to `~/.agent-terrarium/app` (launchd can't read
 `~/Desktop`), adds the status line and hooks to `~/.claude/settings.json`
 next to any hooks already there (a backup goes to `~/.agent-terrarium/`), and
-starts the server with launchd. Run it again after changing the code.
+starts the server with launchd. If Antigravity is on the Mac, it also adds
+its hooks to `~/.gemini/config/hooks.json`. Run it again after changing the
+code.
 
 It stops if you already have a status line of your own.
 
@@ -413,6 +420,33 @@ The answer is compressed with zstd, so it needs `brew install zstd`.
 Usage widget just stops updating; the status line in a terminal session still
 fills it. The idea comes from Codenotch, which reads the same file.
 
+## Antigravity
+
+If Google's Antigravity is installed (`~/.gemini` exists), `install` adds a
+small entry to its hooks file, `~/.gemini/config/hooks.json`, next to any
+hooks already there. The file is shared by Antigravity's app, IDE and `agy`
+CLI, so chats from all three show up. A backup goes to `~/.agent-terrarium/`.
+
+Its chats then work like Claude Code's:
+
+- a pet in the same strip, in colours Claude chats never get, with a ✦ before its name
+- a row in the Agents widget, with an *Antigravity* tag on the large card
+- working, done and failed, and the tool it is using (command, edit, read, web)
+- little helpers for its subagents
+- the pet's mood follows Antigravity's own limits, from the Antigravity widget
+- the chat is named after the first line of your first message
+
+Two things are missing, because Antigravity's hooks don't report them:
+
+- **No "needs you".** There is no hook for when it waits for your approval, so
+  its pets never wave or chime for it.
+- **No "closed".** A chat leaves the strip after 30 minutes without activity.
+
+None of this spends any of your Claude or Antigravity limits. The hooks only
+run a local script that writes to `state.json`; nothing is sent to a model.
+The Antigravity widget runs `agy usage --json` once a minute, which reads your
+quota and uses no tokens.
+
 ## Privacy
 
 - Everything stays on your Mac, or in your own Cloudflare account.
@@ -439,8 +473,8 @@ run a program or read a file. What was checked, and what leaves the Mac, is in
 /usr/bin/python3 agent_terrarium.py uninstall
 ```
 
-Takes the status line, hooks and launchd job out again. Other hooks stay as
-they are.
+Takes the status line, hooks (Claude Code's and Antigravity's) and launchd
+job out again. Other hooks stay as they are.
 
 ## Files
 
@@ -454,6 +488,23 @@ they are.
 - `tests/`: `node --test tests/` and `/usr/bin/python3 -m unittest discover tests`
 - `docs/v2/`: the v2 plan, the widget contract and the security notes
 - `~/.agent-terrarium/log.txt`: what the script heard, for checking it works
+
+## Help wanted: Codex and Windows
+
+Two things are not here yet. If you'd like to add either, a pull request is
+very welcome, and I'd be thankful.
+
+- **Codex.** OpenAI's Codex CLI has no pets yet. It would need the same as
+  Antigravity got: something that turns its events into `agent_terrarium.py`
+  hook calls (working, tool, done, subagents), plus an install step that adds
+  and removes only our entry. `cmd_agy_hook` and `agy_event` in
+  `agent_terrarium.py` show how Antigravity does it.
+- **Windows.** It runs on macOS only. The server and the page are plain
+  Python and HTML, but install uses launchd, and some readers in `sources/`
+  use macOS commands (`memory_pressure`, `pmset`, `ioreg` and the like). A
+  Windows port would need a Task Scheduler (or startup) install and Windows
+  versions of those readers, or a way to leave a widget out when there is no
+  reader for it.
 
 ## Licence
 
