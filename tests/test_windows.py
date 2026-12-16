@@ -1,9 +1,14 @@
 """What only Windows does: the chat checks, own widgets, install at login and
 the Windows readers. Most of these run only on Windows."""
 
+import io
+import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -64,6 +69,32 @@ class RefusedPostTest(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class Utf8Test(unittest.TestCase):
+    """Windows opens text as cp1252 by default; Claude Code's files and hook
+    input are UTF-8, and a round trip through cp1252 garbles them."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+
+    def test_settings_keep_non_ascii_text(self):
+        path = os.path.join(self.dir, "settings.json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write('{"permissions": {"allow": ["Read(C:/Users/Zo\u00eb/**)"], "note": "Zoë ✓"}}')
+        with mock.patch.object(at, "SETTINGS", path):
+            settings = at.load_settings()
+            self.assertEqual(settings["permissions"]["note"], "Zoë ✓")
+            at.save_settings(settings)
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), settings)
+
+    def test_hook_input_is_read_as_utf8(self):
+        raw = json.dumps({"cwd": "C:/x/Zoë"}, ensure_ascii=False).encode("utf-8")
+        stdin = io.TextIOWrapper(io.BytesIO(raw), encoding="cp1252")
+        with mock.patch.object(sys, "stdin", stdin):
+            self.assertEqual(at.read_stdin_json()["cwd"], "C:/x/Zoë")
 
 
 class HostTest(unittest.TestCase):
@@ -202,6 +233,25 @@ class OwnWidgetWindowsTest(unittest.TestCase):
             child = int(f.read())
         self.assertFalse(at._win_alive(child))
 
+    def test_helper_left_behind_by_the_command_is_killed_on_time(self):
+        # the command prints and exits, but a helper it started keeps the
+        # output open; with its parent gone, taskkill /T can't find it
+        pidfile = os.path.join(self.temp.name, "helper.pid")
+        with open(os.path.join(self.temp.name, "c.py"), "w") as f:
+            f.write("import subprocess, sys\n"
+                    "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'], stdout=sys.stdout)\n"
+                    "open(%r, 'w').write(str(p.pid))\n"
+                    "print('{}')\n" % pidfile)
+        at.WIDGET_TIMEOUT = 2
+        config = {"template": "stat", "command": [sys.executable, "c.py"]}
+        start = time.monotonic()
+        with self.assertRaises(at.WidgetError):
+            at.run_widget_command(config, self.temp.name)
+        self.assertLess(time.monotonic() - start, 5)
+        with open(pidfile) as f:
+            helper = int(f.read())
+        self.assertFalse(at._win_alive(helper))
+
 
 @ON_WINDOWS
 class InstallWindowsTest(unittest.TestCase):
@@ -269,28 +319,52 @@ class InstallWindowsTest(unittest.TestCase):
 
         child = mock.MagicMock()
         child.wait.return_value = 1
-        with mock.patch("subprocess.Popen", return_value=child) as popen, \
+        with mock.patch.object(at, "_win_popen_in_job", return_value=(child, None)) as popen, \
                 mock.patch("time.sleep", side_effect=sleep):
             with self.assertRaises(Enough):
                 at.keep_running()
         self.assertEqual(popen.call_count, 2)
         self.assertEqual(popen.call_args.args[0][-2:], ["run", "--child"])
+        self.assertTrue(popen.call_args.kwargs["kill_on_close"])   # it ends with the keeper
         self.assertEqual(sleeps, [10, 10])
         with open(at.PID_FILE) as f:
-            self.assertEqual(int(f.read()), os.getpid())
+            self.assertEqual(f.read().split(), [str(os.getpid()), str(at._win_started(os.getpid()))])
+
+    def test_job_ends_its_processes_when_closed(self):
+        proc, job = at._win_popen_in_job([sys.executable, "-c", "import time; time.sleep(30)"],
+                                         kill_on_close=True)
+        self.assertTrue(at._win_alive(proc.pid))
+        at._win_end_job(job, close_only=True)
+        proc.wait(timeout=5)                       # raises if it still runs
+
+    def test_stop_leaves_a_python_that_took_the_saved_pid(self):
+        # after a restart, the saved pid may now be someone else's Python
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        self.addCleanup(sleeper.kill)
+        with open(at.PID_FILE, "w") as f:
+            f.write("%d %d" % (sleeper.pid, at._win_started(sleeper.pid) - 1))
+        at.stop_windows_server()
+        self.assertTrue(at._win_alive(sleeper.pid))
+        self.assertFalse(os.path.exists(at.PID_FILE))
+
+    def test_a_second_server_cannot_share_the_port(self):
+        first = at.Server(("127.0.0.1", 0), at.Handler)
+        self.addCleanup(first.server_close)
+        with self.assertRaises(OSError):
+            at.Server(("127.0.0.1", first.server_address[1]), at.Handler).server_close()
 
     def test_stop_leaves_a_process_that_is_not_ours(self):
         with open(at.PID_FILE, "w") as f:
-            f.write("1234")
-        with mock.patch.object(at, "_win_parents", return_value={1234: (1, "explorer.exe")}), \
+            f.write("1234 500")
+        with mock.patch.object(at, "_win_started", return_value=999), \
                 mock.patch("subprocess.run") as run:
             at.stop_windows_server()
         run.assert_not_called()
 
     def test_stop_kills_our_keeper(self):
         with open(at.PID_FILE, "w") as f:
-            f.write("1234")
-        with mock.patch.object(at, "_win_parents", return_value={1234: (1, "pythonw.exe")}), \
+            f.write("1234 500")
+        with mock.patch.object(at, "_win_started", return_value=500), \
                 mock.patch("subprocess.run") as run:
             at.stop_windows_server()
         self.assertEqual(run.call_args.args[0][:3], ["taskkill", "/PID", "1234"])
