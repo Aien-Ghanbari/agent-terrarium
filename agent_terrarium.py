@@ -10,8 +10,9 @@ and `serve` shows it as a web page on the local network.
 Commands:
   statusline        called by Claude Code's status line (reads JSON on stdin)
   hook <what>       called by Claude Code's hooks (reads JSON on stdin)
-  run               what launchd runs: pushes to the Worker if one is set,
-                    otherwise serves the page on the local network
+  run               what launchd runs (on Windows, the login entry): pushes
+                    to the Worker if one is set, otherwise serves the page on
+                    the local network
   serve             serves the page on the local network
   preview [port]    tries this copy's page on the local network (port 8766)
                     beside the installed one: reads the same data, pushes
@@ -32,7 +33,8 @@ Commands:
   set-calendar-countdown <words>
                     Coming up shows only all-day events whose title starts with
                     one of these words (all: every all-day event)
-  install           adds the status line, hooks and launchd job
+  install           adds the status line, hooks and launchd job (on Windows,
+                    an entry that starts the server at login)
   uninstall         takes them all out again
   agy-hook          called by Antigravity's hooks (installed with the rest)
   url               prints the address to open on the phone
@@ -49,7 +51,6 @@ Commands:
 """
 
 import base64
-import fcntl
 import hashlib
 import hmac
 import json
@@ -70,6 +71,12 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse, urlsplit
 
+WINDOWS = os.name == "nt"
+if WINDOWS:
+    import msvcrt
+else:
+    import fcntl
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.path.expanduser("~")
 DATA_DIR = os.path.join(HOME, ".agent-terrarium")
@@ -87,6 +94,10 @@ APP_DIR = os.path.join(DATA_DIR, "app")
 SETTINGS = os.path.join(HOME, ".claude", "settings.json")
 PLIST_NAME = "com.agentterrarium.agent"
 PLIST = os.path.join(HOME, "Library", "LaunchAgents", PLIST_NAME + ".plist")
+# On Windows the server starts at login from this entry, and keeps its pid here
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "Agent Terrarium"
+PID_FILE = os.path.join(DATA_DIR, "server.pid")
 PORT = 8765
 
 # A session that sent nothing for this long is treated as gone.
@@ -143,14 +154,32 @@ def change_state(change):
     (several hooks can run at the same time)."""
     os.makedirs(DATA_DIR, exist_ok=True)
     with open(os.path.join(DATA_DIR, "state.lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        if WINDOWS:
+            # locks the file's first byte; LK_LOCK gives up after 10 tries a second apart
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            fcntl.flock(lock, fcntl.LOCK_EX)
         state = read_state()
         change(state)
         state["updated"] = time.time()
         tmp = os.path.join(DATA_DIR, "state.json.tmp")
         with open(tmp, "w") as f:
             json.dump(state, f)
-        os.replace(tmp, os.path.join(DATA_DIR, "state.json"))
+        replace_file(tmp, os.path.join(DATA_DIR, "state.json"))
+
+
+def replace_file(tmp, path):
+    """os.replace, tried again for a moment while someone reads `path`: on
+    Windows a file that is open can't be replaced (the server reads the state
+    file all the time)."""
+    for attempt in range(20):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.05)
 
 
 def log(text):
@@ -257,10 +286,71 @@ def free_color(sessions, now, agent=None):
     return c
 
 
+def _win_parents():
+    """Every process on Windows: {pid: (parent pid, program name)}."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                    ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_void_p),
+                    ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                    ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+                    ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snap = k32.CreateToolhelp32Snapshot(2, 0)   # 2 = processes
+    if snap in (None, wintypes.HANDLE(-1).value):
+        return {}
+    found = {}
+    try:
+        e = Entry()
+        e.dwSize = ctypes.sizeof(Entry)
+        ok = k32.Process32FirstW(wintypes.HANDLE(snap), ctypes.byref(e))
+        while ok:
+            found[e.th32ProcessID] = (e.th32ParentProcessID, e.szExeFile)
+            ok = k32.Process32NextW(wintypes.HANDLE(snap), ctypes.byref(e))
+    finally:
+        k32.CloseHandle(wintypes.HANDLE(snap))
+    return found
+
+
+def _win_alive(pid):
+    """True while a Windows process runs. One we may not look at counts as running."""
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = wintypes.HANDLE
+    handle = k32.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ctypes.get_last_error() == 5        # access denied: it is there
+    try:
+        code = wintypes.DWORD()
+        if not k32.GetExitCodeProcess(wintypes.HANDLE(handle), ctypes.byref(code)):
+            return True
+        return code.value == 259                   # STILL_ACTIVE
+    finally:
+        k32.CloseHandle(wintypes.HANDLE(handle))
+
+
 def claude_pid():
     """The Claude Code process that ran this hook: walk up from our parent
     until a process named claude (a shell may sit in between)."""
     pid = os.getppid()
+    if WINDOWS:
+        try:
+            tree = _win_parents()
+        except OSError:
+            return None
+        for _ in range(4):
+            if pid not in tree:
+                return None
+            parent, name = tree[pid]
+            if name.lower() in ("claude.exe", "claude"):
+                return pid
+            pid = parent
+        return None
     for _ in range(4):
         try:
             out = subprocess.run(["ps", "-o", "ppid=,comm=", "-p", str(pid)],
@@ -280,6 +370,9 @@ def chat_closed(s):
     pid = s.get("pid")
     if not pid:
         return False
+    if WINDOWS:
+        # never os.kill here: on Windows it ends the process
+        return not _win_alive(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -889,6 +982,19 @@ SAFE_HEADERS = (("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-r
 
 
 class Handler(BaseHTTPRequestHandler):
+    def send_error(self, code, message=None, explain=None):
+        super().send_error(code, message, explain)
+        if WINDOWS and self.command == "POST":
+            # Windows resets a connection closed with unread bytes, and the
+            # browser may lose this answer: read what was sent first, briefly
+            try:
+                self.connection.settimeout(0.2)
+                for _ in range(16):
+                    if not self.connection.recv(65536):
+                        break
+            except OSError:
+                pass
+
     def key_ok(self, query):
         given = (query.get("key") or [""])[0]
         return hmac.compare_digest(given.encode("utf-8"), self.server.key.encode("utf-8"))
@@ -1409,7 +1515,62 @@ def validate_widget_data(template, raw):
     return result
 
 
+def _widget_output_windows(command, folder):
+    """run_widget_command's reading on Windows, where select() takes no pipes:
+    a thread reads, and the whole tree is killed on a timeout."""
+    import threading
+    if command and command[0] == "/usr/bin/python3":
+        command = [sys.executable] + command[1:]   # so widgets written for the Mac run here too
+    try:
+        proc = subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL,
+                                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW)
+    except OSError:
+        raise WidgetError("could not start command")
+    output = bytearray()
+
+    def read():
+        while len(output) <= WIDGET_MAX_OUTPUT:
+            chunk = proc.stdout.read1(4096)
+            if not chunk:
+                break
+            output.extend(chunk)
+
+    deadline = time.monotonic() + WIDGET_TIMEOUT
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    try:
+        reader.join(WIDGET_TIMEOUT)
+        if len(output) > WIDGET_MAX_OUTPUT:
+            raise WidgetError("output exceeds 16 KB")
+        if reader.is_alive():
+            raise WidgetError("command timed out")
+        try:
+            status = proc.wait(timeout=max(0, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            raise WidgetError("command timed out")
+        if status:
+            raise WidgetError("command exited with an error")
+    except WidgetError:
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+        proc.kill()
+        proc.wait()
+        reader.join(1)
+        raise
+    finally:
+        proc.stdout.close()
+    return output
+
+
 def run_widget_command(config, folder):
+    if WINDOWS:
+        output = _widget_output_windows(list(config["command"]), folder)
+        try:
+            raw = json.loads(output.decode("utf-8"))
+        except (UnicodeError, ValueError):
+            raise WidgetError("output is not valid JSON")
+        return validate_widget_data(config["template"], raw)
     try:
         proc = subprocess.Popen(config["command"], cwd=folder, stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, start_new_session=True)
@@ -1540,9 +1701,13 @@ def cmd_widgets():
         print("%s (%s; %s)" % (config["id"], config["name"], config["template"]))
 
 
-def cmd_run():
+def cmd_run(child=False):
+    if WINDOWS and not child:
+        keep_running()
+        return
     import threading
-    threading.Thread(target=app_usage_loop, daemon=True).start()
+    if not WINDOWS:   # the desktop app's cache is read on the Mac only
+        threading.Thread(target=app_usage_loop, daemon=True).start()
     for name in SOURCES:
         threading.Thread(target=source_loop, args=(name,), daemon=True).start()
     widget_configs(log_invalid=True)
@@ -1823,9 +1988,37 @@ def ours(command):
 
 
 PYTHON = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable
+if WINDOWS:
+    # python.exe for hooks and the status line (they answer on stdout), pythonw.exe
+    # for the server, which then runs with no window
+    PYTHON = re.sub(r"pythonw(?=[\d.]*\.exe$)", "python", sys.executable, flags=re.I)
+    PYTHONW = re.sub(r"python(?=[\d.]*\.exe$)", "pythonw", PYTHON, flags=re.I)
+    if not os.path.exists(PYTHONW):
+        PYTHONW = PYTHON
+
+
+def _short_path(path):
+    """Windows' 8.3 name for a path that exists (C:/PROGRA~1/...), or None."""
+    import ctypes
+    buf = ctypes.create_unicode_buffer(1024)
+    n = ctypes.windll.kernel32.GetShortPathNameW(path, buf, len(buf))
+    return buf.value if 0 < n < len(buf) else None
+
+
+def win_path(path):
+    """A path that Git Bash, cmd and PowerShell all read the same way: forward
+    slashes, and no space where Windows has a short name, else in quotes."""
+    if " " in path:
+        short = _short_path(path)
+        if short and " " not in short:
+            path = short
+    path = path.replace("\\", "/")
+    return '"%s"' % path if " " in path else path
 
 
 def command_for(*args):
+    if WINDOWS:
+        return " ".join([win_path(PYTHON), win_path(os.path.join(APP_DIR, "agent_terrarium.py"))] + list(args))
     return " ".join(shlex.quote(a) for a in [PYTHON, os.path.join(APP_DIR, "agent_terrarium.py")] + list(args))
 
 
@@ -1976,7 +2169,13 @@ def cmd_install():
     print("Claude Code settings updated (backup: %s)" % backup)
     print(install_agy_hooks())
 
-    plist = """<?xml version="1.0" encoding="UTF-8"?>
+    if WINDOWS:
+        install_windows_startup()
+        print("Server started. It starts again at every login (Task Manager, Startup apps: %s)." % RUN_NAME)
+        cmd_url()
+        return
+
+    plist ="""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -2014,10 +2213,91 @@ def cmd_uninstall():
     save_settings(settings)
     print("Agent Terrarium taken out of Claude Code settings.")
     uninstall_agy_hooks()
+    if WINDOWS:
+        uninstall_windows_startup()
+        print("Server stopped. Your data is still in %s (delete it if you want)." % DATA_DIR)
+        return
     subprocess.run(["launchctl", "bootout", "gui/%d/%s" % (os.getuid(), PLIST_NAME)], stderr=subprocess.DEVNULL)
     if os.path.exists(PLIST):
         os.remove(PLIST)
     print("Server stopped. Your data is still in %s (delete it if you want)." % DATA_DIR)
+
+
+# ---------- starting at login on Windows ----------
+# launchd's place on Windows: a value under the user's Run key starts
+# `run` at login, with no admin rights and no window. There `run` is a small
+# keeper that starts the server and starts it again if it stops, as launchd's
+# KeepAlive does.
+
+def _winreg():
+    import winreg
+    return winreg
+
+
+def install_windows_startup():
+    reg = _winreg()
+    value = '"%s" "%s" run' % (PYTHONW, os.path.join(APP_DIR, "agent_terrarium.py"))
+    with reg.OpenKey(reg.HKEY_CURRENT_USER, RUN_KEY, 0, reg.KEY_SET_VALUE) as key:
+        reg.SetValueEx(key, RUN_NAME, 0, reg.REG_SZ, value)
+    stop_windows_server()
+    start_windows_server()
+
+
+def uninstall_windows_startup():
+    reg = _winreg()
+    try:
+        with reg.OpenKey(reg.HKEY_CURRENT_USER, RUN_KEY, 0, reg.KEY_SET_VALUE) as key:
+            reg.DeleteValue(key, RUN_NAME)
+    except FileNotFoundError:
+        pass
+    stop_windows_server()
+
+
+def start_windows_server():
+    """Starts the keeper now, apart from this window, so closing it leaves the server running."""
+    args = [PYTHONW, os.path.join(APP_DIR, "agent_terrarium.py"), "run"]
+    flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    try:
+        subprocess.Popen(args, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **quiet)
+    except OSError:
+        subprocess.Popen(args, creationflags=flags, **quiet)   # a terminal that allows no breakaway
+
+
+def stop_windows_server():
+    """Stops the keeper and its server, if the saved pid is still a Python of ours."""
+    try:
+        with open(PID_FILE) as f:
+            pid = int(f.read().strip())
+    except (OSError, ValueError):
+        return
+    try:
+        name = _win_parents().get(pid, (0, ""))[1].lower()
+    except OSError:
+        name = ""
+    if name.startswith("python"):
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        os.remove(PID_FILE)
+    except OSError:
+        pass
+
+
+def keep_running():
+    """What `run` is on Windows: starts the server and, if it stops, starts it again after 10 s."""
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(PID_FILE, "w") as f:
+        f.write(str(os.getpid()))
+    script = os.path.abspath(__file__)
+    while True:
+        with open(os.path.join(DATA_DIR, "server-errors.txt"), "ab") as errors:
+            child = subprocess.Popen([PYTHONW, script, "run", "--child"], stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=errors,
+                                     creationflags=subprocess.CREATE_NO_WINDOW)
+            child.wait()
+        log("server stopped; starting it again in 10 s")
+        time.sleep(10)
 
 
 def local_ip():
@@ -2054,7 +2334,7 @@ def main():
     elif args[0] == "agy-hook":
         cmd_agy_hook()
     elif args[0] == "run":
-        cmd_run()
+        cmd_run(child="--child" in args[1:])
     elif args[0] == "usage":
         print("usage updated" if check_app_usage() else "no usage found, see ~/.agent-terrarium/log.txt")
     elif args[0] == "set-worker" and len(args) > 1:
