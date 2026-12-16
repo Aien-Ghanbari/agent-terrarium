@@ -74,9 +74,15 @@
       if (!onHome) return;
       const kind = grid.kindFor(innerWidth);
       const shown = registry.filter(available);
+      grid.showing(shown.map((w) => w.id));
       const items = grid.resolve(grid.load(kind), shown);
       const g = grid.GRIDS[kind];
       const out = grid.place(items, g);
+      // the default layout, packed, uses fewer columns: the grid narrows to
+      // them so the cards sit in the middle. Edit mode keeps every column.
+      const narrowed = kind === "wide" && !root.classList.contains("editing") && grid.isDefault(kind);
+      if (narrowed) root.style.setProperty("--cols", Math.max(1, grid.span(out.placed)));
+      else root.style.removeProperty("--cols");
 
       if (pageKind !== kind) {
         pageKind = kind;

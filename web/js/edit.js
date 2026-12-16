@@ -25,6 +25,7 @@
       active = false;
       const root = gridRoot();
       if (root) root.classList.remove("editing");
+      if (root) Terrarium.update(typeof data === "undefined" ? null : data, typeof page === "undefined" || page === "home");
       if (toolbar) toolbar.remove();
       toolbar = null;
       addList = null;
@@ -46,6 +47,7 @@
       if (!root) return;
       active = true;
       root.classList.add("editing");
+      root.style.removeProperty("--cols");   // every column, to drop tiles into
       makeToolbar();
       root.querySelectorAll(".tile").forEach(decorate);
     }
