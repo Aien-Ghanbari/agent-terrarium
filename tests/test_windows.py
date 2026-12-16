@@ -66,6 +66,58 @@ class RefusedPostTest(unittest.TestCase):
             server.server_close()
 
 
+class HostTest(unittest.TestCase):
+    def test_view_names_the_host_for_the_gauges_label(self):
+        with mock.patch.object(at, "read_state", lambda: {}), mock.patch.object(at, "read_config", lambda: {}):
+            with mock.patch.object(at, "WINDOWS", True):
+                self.assertEqual(at.view()["host"], "pc")
+            with mock.patch.object(at, "WINDOWS", False):
+                self.assertEqual(at.view()["host"], "mac")
+
+
+class WindowsReadingsTest(unittest.TestCase):
+    """The pure parts of the Windows readers: they run on any system."""
+
+    def test_cpu_share_from_system_times(self):
+        from sources import mac
+        # (idle, kernel, user); Windows counts idle time inside kernel time
+        self.assertEqual(mac.cpu_share((100, 300, 200), (150, 500, 350)), 85)
+        self.assertEqual(mac.cpu_share((100, 300, 200), (200, 400, 200)), 0)
+        self.assertEqual(mac.cpu_share((1, 1, 1), (1, 1, 1)), 0)
+
+    def test_battery_from_power_status(self):
+        from sources import battery
+        p = battery.parse_windows
+        self.assertIsNone(p(1, 128, 255, 0xFFFFFFFF))       # no battery: a desktop
+        self.assertIsNone(p(1, 255, 255, 0xFFFFFFFF))       # unknown
+        self.assertEqual(p(1, 8, 64, 0xFFFFFFFF), {"pct": 64, "state": "charging", "mins": None})
+        self.assertEqual(p(1, 1, 100, 0xFFFFFFFF), {"pct": 100, "state": "charged", "mins": None})
+        self.assertEqual(p(1, 1, 80, 0xFFFFFFFF), {"pct": 80, "state": "plugged", "mins": None})
+        self.assertEqual(p(0, 1, 70, 7200), {"pct": 70, "state": "battery", "mins": 120})
+        self.assertEqual(p(0, 2, 20, 0xFFFFFFFF), {"pct": 20, "state": "battery", "mins": None})
+
+
+@ON_WINDOWS
+class WindowsReadersTest(unittest.TestCase):
+    def test_gauges_read_cpu_and_memory_only(self):
+        from sources import mac
+        mac.start()
+        m = mac.read({})
+        self.assertTrue(0 <= m["cpu"] <= 100 and m["cpu"] % 5 == 0)
+        self.assertTrue(0 < m["mem"] <= 100 and m["mem"] % 5 == 0)
+        self.assertEqual((m["gpu"], m["heat"], m["swap"], m["squeeze"], m["swapping"]),
+                         (None, None, None, 0, False))
+
+    def test_battery_reads_or_says_none(self):
+        from sources import battery
+        b = battery.read({})
+        self.assertTrue(b is None or set(b) == {"pct", "state", "mins", "t"})
+
+    def test_now_playing_stays_off(self):
+        from sources import nowplaying
+        self.assertIsNone(nowplaying.read({"nowplaying": True}))
+
+
 @ON_WINDOWS
 class DiskWindowsTest(unittest.TestCase):
     def test_reads_the_system_drive(self):

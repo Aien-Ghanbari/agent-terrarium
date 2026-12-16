@@ -897,7 +897,7 @@ def view():
         }
 
     return {"mood": mood, "sessions": busy, "usage": usage, "antigravity": antigravity,
-            "now": now, "mac": mac, "battery": battery,
+            "now": now, "mac": mac, "host": "pc" if WINDOWS else "mac", "battery": battery,
             "air": air, "nowplaying": nowplaying, "disk": disk,
             "chats": chats, "agents": {"recent": recent_chats(state, now, lost), "counts": counts},
             "history": state.get("history", []), "weather": weather, "calendar": calendar,
