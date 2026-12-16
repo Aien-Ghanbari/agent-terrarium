@@ -42,8 +42,8 @@
     pairs.forEach((chat, i) => {
       const b = babies[i];
       const c = chat ? chat.c : 0;
-      if (b.c !== c) { b.c = c; b.setColor(); }
       b.chat = chat;
+      if (b.c !== c) { b.c = c; b.setColor(); }
       const mood = chat ? chat.mood : (lostMac() || !data ? "sleep" : data.mood === "idle" ? "idle" : "sleep");
       if (mood !== b.mood) {
         if (mood === "needs") knockSound();

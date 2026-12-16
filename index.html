@@ -1851,8 +1851,14 @@
   // Colours: the main baby is always the brand colour. Other chats get the
   // same softness and brightness with another hue.
   const HUES = [205, 145, 265, 45, 330, 180];
+  // Antigravity's chats are numbered from 100 by the Mac and wear their own
+  // brighter colours, whichever pet they get: hues in the gaps between the
+  // ones above, so an Antigravity pet never looks like a Claude one.
+  const AGY_C = 100, AGY_HUES = [235, 298, 112, 18];
+  function isAgy(c) { return c >= AGY_C; }
   function colorFor(c, main) {
     const k = kind();
+    if (isAgy(c)) return "hsl(" + AGY_HUES[(c - AGY_C) % AGY_HUES.length] + ", 78%, 66%)";
     if (main) return k.color;
     const near = (h) => Math.min(Math.abs(h - k.hue), 360 - Math.abs(h - k.hue)) < 26;
     const hues = HUES.filter((h) => !near(h));
@@ -1975,13 +1981,15 @@
   // What a baby looks like right now, from its chat.
   function looksFor(b, chat) {
     const mood = b.mood;
-    const usage = (data && data.usage) || {};
+    // an Antigravity pet worries about Antigravity's limits, a Claude pet about Claude's
+    const agy = chat && isAgy(chat.c);
+    const usage = (data && (agy ? data.antigravity : data.usage)) || {};
     const five = usage.five_hour, week = usage.seven_day;
     const cls = [mood];
     let x = null;
     if (mood !== "sleep") {
       if ((five && five.pct >= 100) || (week && week.pct >= 100)) x = "sad";
-      else if (five && (five.pct >= 95 || (five.pct >= 80 && forecast(five)))) x = "nervous";
+      else if (five && (five.pct >= 95 || (!agy && five.pct >= 80 && forecast(five)))) x = "nervous";
       else if (mood === "working") x = "focus";
       if (mood === "done" && chat && chat.long) x = "star";
     }
@@ -2011,9 +2019,10 @@
 
   // The words on a baby's name tag: the chat's name, else its project, else how it is.
   function tagFor(b, chat) {
-    if (chat && chat.title) return shortName(chat.title);
-    if (chat && chat.project) return chat.project;
-    return captions[b.mood] || b.mood;
+    const mark = chat && isAgy(chat.c) ? "✦ " : "";
+    if (chat && chat.title) return mark + shortName(chat.title);
+    if (chat && chat.project) return mark + chat.project;
+    return mark + (captions[b.mood] || b.mood);
   }
 
   // ---------- the Mac's load and heat (the gauges the Mac widget will draw) ----------
@@ -2955,8 +2964,8 @@
     pairs.forEach((chat, i) => {
       const b = babies[i];
       const c = chat ? chat.c : 0;
-      if (b.c !== c) { b.c = c; b.setColor(); }
       b.chat = chat;
+      if (b.c !== c) { b.c = c; b.setColor(); }
       const mood = chat ? chat.mood : (lostMac() || !data ? "sleep" : data.mood === "idle" ? "idle" : "sleep");
       if (mood !== b.mood) {
         if (mood === "needs") knockSound();
@@ -4821,6 +4830,10 @@
         const b = babyOf(c);
         return (b && b.el.style.getPropertyValue("--c")) || colorFor(c, c === 0);
       }
+      // the chat's name, with Antigravity's mark in front of its chats
+      function nameOf(chat) {
+        return (isAgy(chat.c) ? "✦ " : "") + (chat.title || chat.project || "a chat");
+      }
       function avatar(parent, c) {
         const av = node("ag-av", parent);
         av.appendChild(babyIcon(colorOf(c)));
@@ -4860,7 +4873,7 @@
         r.dataset.c = chat.c;
         avatar(r, chat.c);
         const box = node("ag-txt", r);
-        node("ag-name", box, "b").textContent = chat.title || chat.project || "a chat";
+        node("ag-name", box, "b").textContent = nameOf(chat);
         node("ag-what " + info.tone, box, "span").textContent = info.text;
         r.addEventListener("click", () => wave(chat.c));
         return r;
@@ -4874,9 +4887,10 @@
         const top = node("ag-top", r);
         avatar(top, chat.c);
         const box = node("ag-txt", top);
-        node("ag-name", box, "b").textContent = chat.title || chat.project || "a chat";
+        node("ag-name", box, "b").textContent = nameOf(chat);
         node("ag-what " + info.tone, box, "span").textContent = info.text;
         const tags = node("ag-tags", r);
+        if (isAgy(chat.c)) node("ag-tag", tags, "span").textContent = "Antigravity";
         if (chat.agents) node("ag-tag", tags, "span").textContent = chat.agents + (chat.agents > 1 ? " helpers" : " helper");
         if (chat.project) node("ag-tag", tags, "span").textContent = chat.project;
         if (chat.since && (chat.mood === "working" || chat.mood === "needs")) {
@@ -4893,7 +4907,7 @@
           const r = node("ag-row dim", parent);
           avatar(r, x.c || 0);
           const box = node("ag-txt", r);
-          node("ag-name", box, "b").textContent = x.title || x.project || "a chat";
+          node("ag-name", box, "b").textContent = nameOf(x);
           node("ag-what", box, "span").textContent = AgentsMath.recentLine(x, (t) => hhmm(t * 1000));
         });
       }

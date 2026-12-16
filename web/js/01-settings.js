@@ -24,8 +24,14 @@
   // Colours: the main baby is always the brand colour. Other chats get the
   // same softness and brightness with another hue.
   const HUES = [205, 145, 265, 45, 330, 180];
+  // Antigravity's chats are numbered from 100 by the Mac and wear their own
+  // brighter colours, whichever pet they get: hues in the gaps between the
+  // ones above, so an Antigravity pet never looks like a Claude one.
+  const AGY_C = 100, AGY_HUES = [235, 298, 112, 18];
+  function isAgy(c) { return c >= AGY_C; }
   function colorFor(c, main) {
     const k = kind();
+    if (isAgy(c)) return "hsl(" + AGY_HUES[(c - AGY_C) % AGY_HUES.length] + ", 78%, 66%)";
     if (main) return k.color;
     const near = (h) => Math.min(Math.abs(h - k.hue), 360 - Math.abs(h - k.hue)) < 26;
     const hues = HUES.filter((h) => !near(h));

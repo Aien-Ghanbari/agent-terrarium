@@ -27,13 +27,15 @@
   // What a baby looks like right now, from its chat.
   function looksFor(b, chat) {
     const mood = b.mood;
-    const usage = (data && data.usage) || {};
+    // an Antigravity pet worries about Antigravity's limits, a Claude pet about Claude's
+    const agy = chat && isAgy(chat.c);
+    const usage = (data && (agy ? data.antigravity : data.usage)) || {};
     const five = usage.five_hour, week = usage.seven_day;
     const cls = [mood];
     let x = null;
     if (mood !== "sleep") {
       if ((five && five.pct >= 100) || (week && week.pct >= 100)) x = "sad";
-      else if (five && (five.pct >= 95 || (five.pct >= 80 && forecast(five)))) x = "nervous";
+      else if (five && (five.pct >= 95 || (!agy && five.pct >= 80 && forecast(five)))) x = "nervous";
       else if (mood === "working") x = "focus";
       if (mood === "done" && chat && chat.long) x = "star";
     }
@@ -63,9 +65,10 @@
 
   // The words on a baby's name tag: the chat's name, else its project, else how it is.
   function tagFor(b, chat) {
-    if (chat && chat.title) return shortName(chat.title);
-    if (chat && chat.project) return chat.project;
-    return captions[b.mood] || b.mood;
+    const mark = chat && isAgy(chat.c) ? "✦ " : "";
+    if (chat && chat.title) return mark + shortName(chat.title);
+    if (chat && chat.project) return mark + chat.project;
+    return mark + (captions[b.mood] || b.mood);
   }
 
   // ---------- the Mac's load and heat (the gauges the Mac widget will draw) ----------

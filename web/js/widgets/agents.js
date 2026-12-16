@@ -99,6 +99,10 @@
         const b = babyOf(c);
         return (b && b.el.style.getPropertyValue("--c")) || colorFor(c, c === 0);
       }
+      // the chat's name, with Antigravity's mark in front of its chats
+      function nameOf(chat) {
+        return (isAgy(chat.c) ? "✦ " : "") + (chat.title || chat.project || "a chat");
+      }
       function avatar(parent, c) {
         const av = node("ag-av", parent);
         av.appendChild(babyIcon(colorOf(c)));
@@ -138,7 +142,7 @@
         r.dataset.c = chat.c;
         avatar(r, chat.c);
         const box = node("ag-txt", r);
-        node("ag-name", box, "b").textContent = chat.title || chat.project || "a chat";
+        node("ag-name", box, "b").textContent = nameOf(chat);
         node("ag-what " + info.tone, box, "span").textContent = info.text;
         r.addEventListener("click", () => wave(chat.c));
         return r;
@@ -152,9 +156,10 @@
         const top = node("ag-top", r);
         avatar(top, chat.c);
         const box = node("ag-txt", top);
-        node("ag-name", box, "b").textContent = chat.title || chat.project || "a chat";
+        node("ag-name", box, "b").textContent = nameOf(chat);
         node("ag-what " + info.tone, box, "span").textContent = info.text;
         const tags = node("ag-tags", r);
+        if (isAgy(chat.c)) node("ag-tag", tags, "span").textContent = "Antigravity";
         if (chat.agents) node("ag-tag", tags, "span").textContent = chat.agents + (chat.agents > 1 ? " helpers" : " helper");
         if (chat.project) node("ag-tag", tags, "span").textContent = chat.project;
         if (chat.since && (chat.mood === "working" || chat.mood === "needs")) {
@@ -171,7 +176,7 @@
           const r = node("ag-row dim", parent);
           avatar(r, x.c || 0);
           const box = node("ag-txt", r);
-          node("ag-name", box, "b").textContent = x.title || x.project || "a chat";
+          node("ag-name", box, "b").textContent = nameOf(x);
           node("ag-what", box, "span").textContent = AgentsMath.recentLine(x, (t) => hhmm(t * 1000));
         });
       }

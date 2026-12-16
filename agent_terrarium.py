@@ -34,6 +34,7 @@ Commands:
                     one of these words (all: every all-day event)
   install           adds the status line, hooks and launchd job
   uninstall         takes them all out again
+  agy-hook          called by Antigravity's hooks (installed with the rest)
   url               prints the address to open on the phone
   set-birthday MM-DD  the day the pets wear a party hat
   set-workdays <days> the days the week bar's pace mark moves on, like
@@ -227,21 +228,30 @@ def cmd_statusline():
 def tool_kind(name):
     """Which prop the pet holds for a tool. Only this word leaves the Mac."""
     name = name or ""
-    if name in ("Bash", "BashOutput", "KillShell", "KillBash"):
+    # Claude Code's names, then Antigravity's
+    if name in ("Bash", "BashOutput", "KillShell", "KillBash", "run_command", "command_status",
+                "send_command_input"):
         return "bash"
-    if name in ("Read", "Grep", "Glob", "LS", "NotebookRead"):
+    if name in ("Read", "Grep", "Glob", "LS", "NotebookRead", "read_file", "view_file", "grep_search",
+                "list_dir", "find_by_name", "view_file_outline", "view_code_item"):
         return "read"
-    if name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+    if name in ("Edit", "Write", "MultiEdit", "NotebookEdit", "write_file", "edit_file", "write_to_file",
+                "replace_file_content", "multi_replace_file_content"):
         return "edit"
-    if name in ("WebFetch", "WebSearch") or "browser" in name.lower() or "chrome" in name.lower():
+    if (name in ("WebFetch", "WebSearch", "search_web", "read_url_content") or
+            "browser" in name.lower() or "chrome" in name.lower()):
         return "web"
     return "other"
 
 
-def free_color(sessions, now):
-    """The lowest colour number no open chat has. 0 is the brand colour."""
+AGY_C = 100   # Antigravity chats are numbered from here, so the page gives them their own colours
+
+
+def free_color(sessions, now, agent=None):
+    """The lowest colour number no open chat has. 0 is the brand colour;
+    Antigravity chats count from AGY_C."""
     used = [x.get("c") for x in sessions.values() if now - x.get("t", 0) < SESSION_TIMEOUT]
-    c = 0
+    c = AGY_C if agent == "agy" else 0
     while c in used:
         c += 1
     return c
@@ -291,6 +301,8 @@ def keep_recent(state, s, now):
     keep = [r for r in state.get("recent") or [] if now - r.get("t", 0) < RECENT_HOURS * 3600]
     keep.append({"title": title, "project": s.get("project", ""), "c": s.get("c", 0),
                  "t": int(ended["t"]), "ran": ended.get("ran")})
+    if s.get("agent"):
+        keep[-1]["agent"] = s["agent"]
     state["recent"] = keep[-10:]
 
 
@@ -308,6 +320,8 @@ def recent_chats(state, now, closed=()):
         out.append({"title": str(r.get("title") or "")[:60], "project": str(r.get("project") or "")[:24],
                     "c": int(r.get("c") or 0), "t": int(t),
                     "ran": int(ran) if isinstance(ran, (int, float)) and ran >= 0 else None})
+        if r.get("agent") == "agy":
+            out[-1]["agent"] = "agy"
     out.sort(key=lambda r: -r["t"])
     return out[:RECENT_SHOWN]
 
@@ -320,11 +334,14 @@ def mood_counts(moods):
     return counts
 
 
-def cmd_hook(what):
-    data = read_stdin_json()
-    sid = data.get("session_id") or "unknown"
+def cmd_hook(what, data=None, sid=None, agent=None, title=None):
+    """One hook event for one chat. Claude Code's hooks call it straight;
+    Antigravity's come through cmd_agy_hook, which passes agent="agy"."""
+    if data is None:
+        data = read_stdin_json()
+    sid = sid or data.get("session_id") or "unknown"
     now = time.time()
-    pid = claude_pid() if what != "end" else None
+    pid = claude_pid() if what != "end" and not agent else None
 
     def change(state):
         sessions = state["sessions"]
@@ -335,11 +352,15 @@ def cmd_hook(what):
             return
         s = sessions.get(sid)
         if not s or now - s.get("t", 0) > SESSION_TIMEOUT:
-            s = {"state": "idle", "c": free_color(sessions, now)}
+            s = {"state": "idle", "c": free_color(sessions, now, agent)}
+            if agent:
+                s["agent"] = agent
             sessions[sid] = s
         elif "c" not in s:
-            s["c"] = free_color(sessions, now)  # a chat from before colours
+            s["c"] = free_color(sessions, now, agent)  # a chat from before colours
         s["t"] = now
+        if title and not s.get("title"):
+            s["title"] = title
         if pid:
             s["pid"] = pid
         if data.get("transcript_path"):
@@ -405,11 +426,76 @@ def cmd_hook(what):
         change_state(change)
         aid = data.get("agent_id") or ""
         src = " (%s)" % data["source"] if what == "idle" and data.get("source") else ""
-        log("hook %s%s chat %s%s" % (what, src, sid[:8], " helper " + aid[:8] if aid else ""))
+        log("hook %s%s chat %s%s" % (what, src, sid[:12], " helper " + aid[:8] if aid else ""))
     except Exception as e:
         log("hook error: %s" % e)
-    # Hooks must stay quiet and never block Claude Code.
+    # Hooks must stay quiet and never block Claude Code or Antigravity. An
+    # Antigravity hook answers with JSON: an empty object leaves the choice to it.
+    if agent:
+        print("{}")
     sys.exit(0)
+
+
+def agy_title(text):
+    """A chat's name from its first message: the first line, cut short."""
+    line = next((l.strip() for l in str(text or "").splitlines() if l.strip()), "")
+    return " ".join(line.split())[:60]
+
+
+def agy_event(data):
+    """What one Antigravity hook event means: (what, sid, helper id or None, title),
+    or None for an event that changes nothing. Pure, so tests can call it.
+    A helper (subagent) has its own conversation under its parent's root; it
+    shows as a helper of the parent's pet, as Claude's do."""
+    event = data.get("hookEventName") or ""
+    conv = str(data.get("conversationId") or "")
+    root = str(data.get("rootConversationId") or conv)
+    if not conv:
+        return None
+    sid = "agy-" + root
+    helper = conv if conv != root else None
+    first = event == "PreInvocation" and not data.get("invocationNum")
+    if helper:
+        if event == "Stop" and not data.get("continuationActive"):
+            return ("agent_stop", sid, helper, None)
+        if event == "SessionStart" or first:
+            return ("agent_start", sid, helper, None)
+        if event in ("PreToolUse", "PostToolUse"):
+            return ("tool", sid, helper, None)
+        return None
+    if event == "SessionStart":
+        return ("idle", sid, None, None)
+    if event == "PreInvocation":
+        return ("working", sid, None, agy_title(data.get("lastUserInput")) if first else None)
+    if event in ("PreToolUse", "PostToolUse"):
+        return ("tool", sid, None, None)
+    if event == "Stop":
+        if data.get("continuationActive"):
+            return None   # it goes straight on with more work
+        return ("failed" if data.get("terminationReason") == "ERROR" else "done", sid, None, None)
+    return None
+
+
+def cmd_agy_hook():
+    """Antigravity's hooks (~/.gemini/config/hooks.json) all call this one
+    command; the event's name comes in its JSON."""
+    data = read_stdin_json()
+    if not isinstance(data, dict):
+        data = {}
+    try:
+        ev = agy_event(data)
+    except Exception as e:
+        log("agy hook error: %s" % e)
+        ev = None
+    if not ev:
+        print("{}")
+        sys.exit(0)
+        return
+    what, sid, helper, title = ev
+    paths = data.get("workspacePaths") or []
+    cwd = paths[0] if paths and isinstance(paths[0], str) else data.get("cwd")
+    tool = (data.get("toolCall") or {}).get("name") if isinstance(data.get("toolCall"), dict) else None
+    cmd_hook(what, {"cwd": cwd, "tool_name": tool, "agent_id": helper}, sid=sid, agent="agy", title=title)
 
 
 # ---------- what the page shows ----------
@@ -562,7 +648,10 @@ chat_titles = {}
 def chat_title(s):
     """The chat's name, as the app shows it in the sidebar. The app writes a
     custom-title line into the chat log whenever the name is set; the last one
-    wins. Only the part of the log added since last time is read."""
+    wins. Only the part of the log added since last time is read. An
+    Antigravity chat keeps the name it was given from its first message."""
+    if s.get("agent"):
+        return s.get("title") or ""
     path = s.get("dir", "") + ".jsonl"
     try:
         size = os.path.getsize(path)
@@ -597,7 +686,7 @@ def view():
         gone = now - s.get("t", 0) > SESSION_TIMEOUT or chat_closed(s)
         if gone and (s.get("ended") or {}).get("t") and now - s["ended"]["t"] < RECENT_HOURS * 3600:
             lost.append({"title": chat_title(s), "project": s.get("project", ""), "c": s.get("c", 0),
-                         "t": s["ended"]["t"], "ran": s["ended"].get("ran")})
+                         "t": s["ended"]["t"], "ran": s["ended"].get("ran"), "agent": s.get("agent")})
         if now - s.get("t", 0) > SESSION_TIMEOUT:
             continue
         if "c" not in s:
@@ -621,6 +710,8 @@ def view():
             "last": int(s.get("t", 0)) if mood == "idle" else None,  # the page hides chats idle for long
             "t": s.get("t", 0),
         })
+        if s.get("agent") == "agy":
+            chats[-1]["agent"] = "agy"
     # Only CHATS_SHOWN reach the page. Keep the ones that matter (needs you,
     # working, just done, then the most recent), so a busy chat is never
     # dropped for an old sleeping one; then colour order, so pets keep places.
@@ -1754,6 +1845,70 @@ HOOKS = [
 ]
 
 
+# Antigravity's hooks: one user-wide file, shared by its CLI, app and IDE. Ours
+# sit under their own name in it, so other hooks there are left as they are.
+AGY_DIR = os.path.join(HOME, ".gemini")
+AGY_HOOKS = os.path.join(AGY_DIR, "config", "hooks.json")
+AGY_NAME = "agent-terrarium"
+AGY_EVENTS = ("SessionStart", "PreInvocation", "Stop")   # plain lists of handlers
+AGY_TOOL_EVENTS = ("PreToolUse", "PostToolUse")          # handlers under a matcher
+
+
+def agy_hooks_entry():
+    handler = {"type": "command", "command": command_for("agy-hook"), "timeout": 5}
+    entry = {e: [dict(handler)] for e in AGY_EVENTS}
+    for e in AGY_TOOL_EVENTS:
+        entry[e] = [{"matcher": ".*", "hooks": [dict(handler)]}]
+    return entry
+
+
+def read_agy_hooks():
+    try:
+        with open(AGY_HOOKS) as f:
+            hooks = json.load(f)
+    except FileNotFoundError:
+        return {}
+    if not isinstance(hooks, dict):
+        raise ValueError("%s is not a JSON object" % AGY_HOOKS)
+    return hooks
+
+
+def write_agy_hooks(hooks):
+    os.makedirs(os.path.dirname(AGY_HOOKS), exist_ok=True)
+    tmp = AGY_HOOKS + ".agent-terrarium.tmp"
+    with open(tmp, "w") as f:
+        json.dump(hooks, f, indent=2)
+        f.write("\n")
+    os.replace(tmp, AGY_HOOKS)
+
+
+def install_agy_hooks():
+    """Adds ours to Antigravity's hooks, when Antigravity is on this Mac. A file
+    we cannot read is left alone, never overwritten."""
+    if not os.path.isdir(AGY_DIR):
+        return "Antigravity not found; its pets are off."
+    try:
+        hooks = read_agy_hooks()
+    except (OSError, ValueError) as e:
+        return "Antigravity hooks left alone (%s)." % e
+    if os.path.exists(AGY_HOOKS):
+        shutil.copy(AGY_HOOKS, os.path.join(DATA_DIR, "agy-hooks.backup.json"))
+    hooks[AGY_NAME] = agy_hooks_entry()
+    write_agy_hooks(hooks)
+    return "Antigravity hooks updated (%s)." % AGY_HOOKS
+
+
+def uninstall_agy_hooks():
+    try:
+        hooks = read_agy_hooks()
+    except (OSError, ValueError):
+        return
+    if AGY_NAME in hooks:
+        del hooks[AGY_NAME]
+        write_agy_hooks(hooks)
+        print("Agent Terrarium taken out of Antigravity's hooks.")
+
+
 def load_settings():
     with open(SETTINGS) as f:
         return json.load(f)
@@ -1819,6 +1974,7 @@ def cmd_install():
         hooks.setdefault(event, []).append(group)
     save_settings(settings)
     print("Claude Code settings updated (backup: %s)" % backup)
+    print(install_agy_hooks())
 
     plist = """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -1857,6 +2013,7 @@ def cmd_uninstall():
     remove_ours(settings)
     save_settings(settings)
     print("Agent Terrarium taken out of Claude Code settings.")
+    uninstall_agy_hooks()
     subprocess.run(["launchctl", "bootout", "gui/%d/%s" % (os.getuid(), PLIST_NAME)], stderr=subprocess.DEVNULL)
     if os.path.exists(PLIST):
         os.remove(PLIST)
@@ -1894,6 +2051,8 @@ def main():
         cmd_statusline()
     elif args[0] == "hook" and len(args) > 1:
         cmd_hook(args[1])
+    elif args[0] == "agy-hook":
+        cmd_agy_hook()
     elif args[0] == "run":
         cmd_run()
     elif args[0] == "usage":
